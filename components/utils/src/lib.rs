@@ -14,9 +14,13 @@ pub use time::{format_duration, get_utc_now, seconds_between};
 
 pub fn write_json_to_file<T: Serialize, P: AsRef<Path>>(data: &T, path: P) -> Result<()> {
     let path = path.as_ref();
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     let json_string = serde_json::to_string_pretty(data)? + "\n";
     // Written beside the file and renamed over it, so nobody reads a half-written one
-    let staging = path.with_extension(format!("{}.tmp", std::process::id()));
+    let staging = tempfile::NamedTempFile::new_in(parent)?.into_temp_path();
     fs::write(&staging, json_string)?;
     fs::rename(&staging, path)?;
     Ok(())
