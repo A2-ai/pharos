@@ -13,6 +13,7 @@ use super::{
     CovariateRequest, CovariateType, Covariates, Direction, ScmOptions, default_out_dir, round_cap,
 };
 use crate::ModelLayout;
+use crate::refusal::{Refusal, Step};
 
 pub const CONFIG_SUFFIX: &str = "scm.toml";
 
@@ -194,19 +195,19 @@ pub fn init_scm(model: &Path, overwrite: bool) -> Result<ScmInit> {
         bail!("Model file does not exist: {}", shown(&model));
     }
     let layout = ModelLayout::for_model_path(model)?;
-    let scm = super::project_config(layout.model_dir())
-        .unwrap_or_default()
-        .scm;
+    // A pharos.toml that does not parse is an error here as everywhere: its
+    // `[nonmem.scm] out_dir` decides where the process goes.
+    let scm = super::project_config(layout.model_dir())?.scm;
     let out_dir = default_out_dir(&layout, &scm)?;
     let config_path = out_dir
         .parent()
         .ok_or_else(|| anyhow!("{} has no parent directory", shown(&out_dir)))?
         .join(format!("{}{CONFIG_SUFFIX}", layout.stem()));
     if config_path.exists() && !overwrite {
-        bail!(
-            "SCM config {} already exists; re-run with overwrite to replace it",
-            shown(&config_path)
-        );
+        bail!(Refusal {
+            problem: format!("SCM config {} already exists", shown(&config_path)),
+            steps: vec![Step::Overwrite],
+        });
     }
     let model_file = format!("{}.{}", layout.stem(), layout.extension());
     let dir_label = super::rel_to(&out_dir, layout.model_dir());
@@ -238,9 +239,7 @@ fn render_init_config(model_file: &str, model_rel: &str, dir_label: &str) -> Str
 # This file sits beside the SCM process's own directory, {dir_label}/,
 # where everything the process writes lands.
 #
-# Fill in `effects` under [covariates] below, then submit the SCM process
-# (`scm run` or `scm slurm submit` on this file); `scm plan` on this file
-# shows what a submit would do without doing it.
+# Fill in `effects` under [covariates] below.
 
 model = \"{model_rel}\"    # relative to the project's pharos.toml
 
@@ -613,6 +612,10 @@ effects = ["WT_CL"]
             format!("{err:#}").contains("already exists"),
             "got: {err:#}"
         );
+        assert_eq!(
+            err.downcast_ref::<Refusal>().map(|r| r.steps.clone()),
+            Some(vec![Step::Overwrite])
+        );
         assert_eq!(fs::read_to_string(&init.config_path).unwrap(), "# mine\n");
 
         init_scm(&model, true).unwrap();
@@ -621,5 +624,21 @@ effects = ["WT_CL"]
                 .unwrap()
                 .contains("effects = []")
         );
+    }
+
+    /// The project's `[nonmem.scm] out_dir` decides where the process goes,
+    /// so a pharos.toml that does not parse stops `scm init`: it does not
+    /// fall back to the default location.
+    #[test]
+    fn init_refuses_a_pharos_toml_that_does_not_parse() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = write_template_content(dir.path(), TEMPLATE);
+        fs::write(
+            dir.path().join(::config::CONFIG_FILENAME),
+            "[nonmem.scm]\nout_dir = \"runs/{{ stem }}\"\ntrack_in_git = \"nope\"\n",
+        )
+        .unwrap();
+        assert!(init_scm(&model, false).is_err());
+        assert!(!dir.path().join("scm").exists());
     }
 }
