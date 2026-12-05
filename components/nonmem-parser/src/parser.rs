@@ -19,25 +19,82 @@ fn is_valid_label(s: &str) -> bool {
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// How the parser treats an error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Stop at the first error and return it.
+    Strict,
+    /// Record the error, keep the damaged text as a [`NodeKind::Bogus`] node, and go on.
+    /// Recovery happens at three places only: a control record, an item of `$INPUT`,
+    /// `$DATA`, `$THETA`, `$OMEGA` or `$SIGMA`, and a statement of abbreviated code.
+    Recover,
+}
+
+/// The result of parsing in [`Mode::Recover`].
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) struct Recovered {
+    pub(crate) root: CstNode,
+    pub(crate) tokens: Vec<SpannedToken>,
+    pub(crate) source: String,
+    /// In source order. Errors first reported at the same place come in the order found.
+    pub(crate) diagnostics: Vec<Diagnostic>,
+}
+
+/// A position to return to when a production fails: the token index and how many
+/// children the node being built had.
+#[derive(Clone, Copy)]
+struct Checkpoint {
+    idx: usize,
+    children: usize,
+}
+
 #[derive(Debug)]
 pub(crate) struct Parser {
     idx: usize,
     tokens: Vec<SpannedToken>,
     source: String,
+    mode: Mode,
+    diagnostics: Vec<Diagnostic>,
 }
 
 impl Parser {
     pub fn new(input: &str) -> Self {
+        Self::with_mode(input, Mode::Strict)
+    }
+
+    pub(crate) fn with_mode(input: &str, mode: Mode) -> Self {
         let source = input.replace("\r\n", "\n");
         let tokens = lexer::lex(&source);
         Self {
             idx: 0,
             tokens,
             source,
+            mode,
+            diagnostics: Vec::new(),
         }
     }
 
     pub fn parse(mut self) -> Result<(CstNode, Vec<SpannedToken>, String), Diagnostic> {
+        let root = self.parse_root()?;
+        Ok((root, self.tokens, self.source))
+    }
+
+    /// Parse the whole text, recovering from every error. Never fails.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn parse_recovering(input: &str) -> Recovered {
+        let mut parser = Self::with_mode(input, Mode::Recover);
+        let root = parser
+            .parse_root()
+            .expect("a recovering parse reports errors instead of returning them");
+        Recovered {
+            root,
+            tokens: parser.tokens,
+            source: parser.source,
+            diagnostics: parser.diagnostics,
+        }
+    }
+
+    fn parse_root(&mut self) -> Result<CstNode, Diagnostic> {
         let mut root = CstNode::new(NodeKind::Root);
 
         while self.idx < self.tokens.len() {
@@ -45,22 +102,118 @@ impl Parser {
 
             match self.peek() {
                 Some(t) if t.token == Token::ControlRecord => {
-                    let node = self.parse_record()?;
-                    root.children.push(CstChild::Node(node));
+                    let start = self.checkpoint(&root);
+                    match self.parse_record() {
+                        Ok(node) => root.children.push(CstChild::Node(node)),
+                        Err(d) => self.recover_record(&mut root, start, d)?,
+                    }
                 }
                 None => break,
                 Some(t) => {
-                    return Err(Diagnostic::parse(
+                    let d = Diagnostic::parse(
                         ParseErrorKind::ExpectedRecord {
                             found: t.text.clone(),
                         },
                         t.span.clone(),
-                    ));
+                    );
+                    let start = self.checkpoint(&root);
+                    self.recover_record(&mut root, start, d)?;
                 }
             }
         }
 
-        Ok((root, self.tokens, self.source))
+        Ok(root)
+    }
+
+    fn checkpoint(&self, node: &CstNode) -> Checkpoint {
+        Checkpoint {
+            idx: self.idx,
+            children: node.children.len(),
+        }
+    }
+
+    /// The index of the first token that ends at or after `offset`.
+    fn token_at(&self, offset: usize) -> usize {
+        self.tokens.partition_point(|t| t.span.end <= offset)
+    }
+
+    /// Is the token at `i` the first thing on its line, after blanks?
+    fn starts_line(&self, i: usize) -> bool {
+        self.tokens[..i]
+            .iter()
+            .rev()
+            .find(|t| t.token != Token::Whitespace)
+            .is_none_or(|t| t.token == Token::Newline)
+    }
+
+    /// The first record header after `from` that starts a line or comes at or after the
+    /// error. Text between `from` and it belongs to the damaged record.
+    fn next_header(&self, from: usize, error_at: usize) -> usize {
+        (from + 1..self.tokens.len())
+            .find(|&i| {
+                self.tokens[i].token == Token::ControlRecord
+                    && (i >= error_at || self.starts_line(i))
+            })
+            .unwrap_or(self.tokens.len())
+    }
+
+    /// Wrap the tokens from `start` up to (not including) `end` in a `Bogus` node.
+    fn bogus(&mut self, start: usize, end: usize) -> CstNode {
+        let mut node = CstNode::new(NodeKind::Bogus);
+        self.idx = start;
+        while self.idx < end.max(start + 1).min(self.tokens.len()) {
+            self.eat(&mut node);
+        }
+        node
+    }
+
+    /// Record `error` and continue, or return it in strict mode.
+    fn report(&mut self, error: Diagnostic) -> Result<(), Diagnostic> {
+        match self.mode {
+            Mode::Strict => Err(error),
+            Mode::Recover => {
+                self.diagnostics.push(error);
+                Ok(())
+            }
+        }
+    }
+
+    /// A record (or text where one should start) failed: keep everything from its
+    /// header to the next header as one `Bogus` node.
+    fn recover_record(
+        &mut self,
+        root: &mut CstNode,
+        start: Checkpoint,
+        error: Diagnostic,
+    ) -> Result<(), Diagnostic> {
+        let error_at = self.token_at(error.span.start);
+        self.report(error)?;
+        root.children.truncate(start.children);
+        let end = self.next_header(start.idx, error_at);
+        let node = self.bogus(start.idx, end);
+        root.children.push(CstChild::Node(node));
+        Ok(())
+    }
+
+    /// An item of a record failed: drop what it built, and keep its text, from where it
+    /// started to the end of the line with the error, as one `Bogus` node. The node never
+    /// reaches into the next record.
+    fn recover_item(
+        &mut self,
+        node: &mut CstNode,
+        start: Checkpoint,
+        error: Diagnostic,
+    ) -> Result<(), Diagnostic> {
+        let error_at = self.token_at(error.span.start);
+        self.report(error)?;
+        node.children.truncate(start.children);
+        let line_end = (error_at.max(start.idx)..self.tokens.len())
+            .find(|&i| self.tokens[i].token == Token::Newline)
+            .unwrap_or(self.tokens.len());
+        let end = line_end.min(self.next_header(start.idx, error_at));
+        let bogus = self.bogus(start.idx, end);
+        node.children.push(CstChild::Node(bogus));
+        Ok(())
     }
 
     /// Parse one control record. The current token is its header.
@@ -76,6 +229,16 @@ impl Parser {
         let Some(kind) = RecordKind::resolve(name) else {
             // Unrecognized or ambiguous: pass through unparsed (still round-trips),
             // but surface it — it will not be lowered into the model.
+            if self.mode == Mode::Recover {
+                let d = Diagnostic::parse(
+                    ParseErrorKind::UnreadRecord {
+                        name: name.to_uppercase(),
+                    },
+                    header.span.clone(),
+                );
+                self.diagnostics.push(d);
+                return Ok(self.parse_unknown_record());
+            }
             log::warn!(
                 "control record '{}' not recognized; passing it \
                  through unparsed — it will not be lowered into the model",
@@ -235,7 +398,14 @@ impl Parser {
 
         let body_text = &self.source[body_start..body_end];
         let nmtran_tokens = lex_nmtran(body_text, body_start);
-        let code_block = NmtranParser::parse(nmtran_tokens)?;
+        let code_block = match self.mode {
+            Mode::Strict => NmtranParser::parse(nmtran_tokens)?,
+            Mode::Recover => {
+                let (block, diagnostics) = NmtranParser::parse_recovering(nmtran_tokens);
+                self.diagnostics.extend(diagnostics);
+                block
+            }
+        };
         node.children.push(CstChild::CodeBlock(code_block));
 
         Ok(node)
@@ -269,71 +439,10 @@ impl Parser {
 
         while !self.at_end_of_record() {
             self.collect_trivia(&mut node);
-
-            let tok = self.peek_or_eof(&[Token::Symbol, Token::Comma])?;
-            // Commas can be used to separate items
-            if tok.token == Token::Comma {
-                self.eat(&mut node);
-                continue;
+            let start = self.checkpoint(&node);
+            if let Err(d) = self.parse_input_item(&mut node) {
+                self.recover_item(&mut node, start, d)?;
             }
-
-            if tok.token != Token::Symbol {
-                return Err(Diagnostic::parse(
-                    ParseErrorKind::UnexpectedToken {
-                        expected: vec![Token::Symbol],
-                        found: tok.token.clone(),
-                    },
-                    tok.span.clone(),
-                ));
-            }
-            if !is_valid_label(&tok.text) {
-                return Err(Diagnostic::parse(
-                    ParseErrorKind::InvalidLabel {
-                        text: tok.text.clone(),
-                    },
-                    tok.span.clone(),
-                ));
-            }
-
-            let mut col_node = CstNode::new(NodeKind::InputColumn);
-            self.eat(&mut col_node);
-            self.collect_trivia(&mut col_node);
-            // Now we check for `= alias`
-            if matches!(self.peek(), Some(t) if t.token == Token::Equals) {
-                self.eat(&mut col_node);
-                self.collect_trivia(&mut col_node);
-                match self.peek() {
-                    Some(t) if t.token == Token::Symbol => {
-                        if !is_valid_label(&t.text) {
-                            return Err(Diagnostic::parse(
-                                ParseErrorKind::InvalidLabel {
-                                    text: t.text.clone(),
-                                },
-                                t.span.clone(),
-                            ));
-                        }
-                        self.eat(&mut col_node);
-                    }
-                    other => {
-                        return Err(match other {
-                            Some(t) => Diagnostic::parse(
-                                ParseErrorKind::UnexpectedToken {
-                                    expected: vec![Token::Symbol],
-                                    found: t.token.clone(),
-                                },
-                                t.span.clone(),
-                            ),
-                            None => Diagnostic::parse(
-                                ParseErrorKind::UnexpectedEof {
-                                    expected: vec![Token::Symbol],
-                                },
-                                self.eof_span(),
-                            ),
-                        });
-                    }
-                }
-            }
-            node.children.push(CstChild::Node(col_node));
         }
 
         Ok(node)
@@ -372,179 +481,9 @@ impl Parser {
         // Then we have a bunch of options, we don't care about all of them tbh
         while !self.at_end_of_record() {
             self.collect_trivia(&mut node);
-
-            match self.peek_or_eof(&[Token::Symbol, Token::Comma])? {
-                // optional , between flags
-                tok if tok.token == Token::Comma => {
-                    self.eat(&mut node);
-                    continue;
-                }
-                tok if tok.token == Token::Symbol => {
-                    let keyword = crate::keywords::canonicalize_data_option(&tok.text);
-
-                    match keyword.as_str() {
-                        // key-value with filters as value
-                        "IGNORE" | "ACCEPT" | "TRANSLATE" => {
-                            let mut kv = CstNode::new(NodeKind::KeyValue);
-                            self.eat(&mut kv);
-                            self.collect_trivia(&mut kv);
-
-                            // Optional = as something like IGN(ID.EQ.3.14) is valid
-                            if matches!(self.peek(), Some(t) if t.token == Token::Equals) {
-                                self.eat(&mut kv);
-                                self.collect_trivia(&mut kv);
-                            }
-
-                            match self.peek() {
-                                Some(t) if t.token == Token::LeftParen => {
-                                    // Inline filter list: (DVID.EQ.3) or (AGE.GT.3,SEX.EQ.1)
-                                    let mut parens = CstNode::new(NodeKind::Parens);
-                                    self.eat(&mut parens);
-
-                                    loop {
-                                        self.collect_trivia(&mut parens);
-
-                                        match self.peek().map(|t| &t.token) {
-                                            Some(Token::RightParen) => {
-                                                self.eat(&mut parens);
-                                                break;
-                                            }
-                                            Some(Token::Comma) => {
-                                                self.eat(&mut parens);
-                                                continue;
-                                            }
-                                            None => {
-                                                return Err(Diagnostic::parse(
-                                                    ParseErrorKind::UnexpectedEof {
-                                                        expected: vec![Token::RightParen],
-                                                    },
-                                                    self.eof_span(),
-                                                ));
-                                            }
-                                            Some(Token::ControlRecord) => {
-                                                // The list was never closed: it ends where the next record starts.
-                                                return Err(Diagnostic::parse(
-                                                    ParseErrorKind::UnexpectedToken {
-                                                        expected: vec![Token::RightParen],
-                                                        found: Token::ControlRecord,
-                                                    },
-                                                    self.tokens[self.idx].span.clone(),
-                                                ));
-                                            }
-                                            _ => {
-                                                // we will actually parse it later when lowering
-                                                let mut filter = CstNode::new(NodeKind::Filter);
-                                                while let Some(tok) = self.peek() {
-                                                    match tok.token {
-                                                        Token::Comma
-                                                        | Token::RightParen
-                                                        | Token::ControlRecord => break,
-                                                        _ => self.eat(&mut filter),
-                                                    }
-                                                }
-                                                parens.children.push(CstChild::Node(filter));
-                                            }
-                                        }
-                                    }
-
-                                    kv.children.push(CstChild::Node(parens));
-                                }
-                                Some(t)
-                                    if !matches!(t.token, Token::ControlRecord | Token::Comma) =>
-                                {
-                                    // Something like IGNORE=#
-                                    self.eat(&mut kv);
-                                }
-                                Some(t) => {
-                                    return Err(Diagnostic::parse(
-                                        ParseErrorKind::UnexpectedToken {
-                                            expected: vec![Token::LeftParen],
-                                            found: t.token.clone(),
-                                        },
-                                        t.span.clone(),
-                                    ));
-                                }
-                                _ => {
-                                    return Err(Diagnostic::parse(
-                                        ParseErrorKind::UnexpectedEof {
-                                            expected: vec![Token::LeftParen, Token::Symbol],
-                                        },
-                                        self.eof_span(),
-                                    ));
-                                }
-                            }
-
-                            node.children.push(CstChild::Node(kv));
-                        }
-                        // other key values with int/floats/symbol
-                        "NULL" | "RECORDS" | "LRECL" | "LAST20" | "MISDAT" | "REPL" => {
-                            let mut kv = CstNode::new(NodeKind::KeyValue);
-                            self.eat(&mut kv);
-                            self.collect_trivia(&mut kv);
-
-                            // Optional =
-                            if matches!(self.peek(), Some(t) if t.token == Token::Equals) {
-                                self.eat(&mut kv); // =
-                                self.collect_trivia(&mut kv);
-                            }
-
-                            match self.peek() {
-                                Some(t)
-                                    if matches!(
-                                        t.token,
-                                        Token::Int | Token::Float | Token::Symbol
-                                    ) =>
-                                {
-                                    self.eat(&mut kv); // value
-                                }
-                                Some(t) => {
-                                    return Err(Diagnostic::parse(
-                                        ParseErrorKind::UnexpectedToken {
-                                            expected: vec![Token::Int, Token::Float, Token::Symbol],
-                                            found: t.token.clone(),
-                                        },
-                                        t.span.clone(),
-                                    ));
-                                }
-                                _ => {
-                                    return Err(Diagnostic::parse(
-                                        ParseErrorKind::UnexpectedEof {
-                                            expected: vec![Token::Int, Token::Float, Token::Symbol],
-                                        },
-                                        self.eof_span(),
-                                    ));
-                                }
-                            }
-
-                            node.children.push(CstChild::Node(kv));
-                        }
-                        // just a flag
-                        "NOWIDE" | "WIDE" | "CHECKOUT" | "NOREWIND" | "REWIND" | "NOOPEN"
-                        | "BLANKOK" | "PRED_IGNORE_DATA" => {
-                            let mut flag = CstNode::new(NodeKind::Flag);
-                            self.eat(&mut flag);
-                            node.children.push(CstChild::Node(flag));
-                        }
-
-                        _ => {
-                            return Err(Diagnostic::parse(
-                                ParseErrorKind::UnknownDataOption {
-                                    option: tok.text.clone(),
-                                },
-                                tok.span.clone(),
-                            ));
-                        }
-                    }
-                }
-                tok => {
-                    return Err(Diagnostic::parse(
-                        ParseErrorKind::UnexpectedToken {
-                            expected: vec![Token::Symbol],
-                            found: tok.token.clone(),
-                        },
-                        tok.span.clone(),
-                    ));
-                }
+            let start = self.checkpoint(&node);
+            if let Err(d) = self.parse_data_item(&mut node) {
+                self.recover_item(&mut node, start, d)?;
             }
         }
 
@@ -1115,98 +1054,9 @@ impl Parser {
 
         while !self.at_end_of_record() {
             self.collect_trivia(&mut node);
-
-            let tok = self.peek_or_eof(&[
-                Token::Int,
-                Token::Float,
-                Token::Infinity,
-                Token::LeftParen,
-                Token::Symbol,
-            ])?;
-            match tok.token {
-                Token::ControlRecord => break,
-                // Bare number: $THETA 1.5 or $THETA 2.3 FIX
-                Token::Int | Token::Float | Token::Infinity => {
-                    let mut param = CstNode::new(NodeKind::Param);
-                    self.eat(&mut param);
-
-                    // Check for FIX/FIXED after
-                    self.maybe_parse_fix(&mut param);
-                    node.children.push(CstChild::Node(param));
-                }
-
-                // Parenthesized: (low, init, high) or (init FIX)
-                Token::LeftParen => {
-                    node.children.push(CstChild::Node(self.parse_bounds()?));
-                }
-
-                // Named: CL=(0, 1.5, 10) or NAME=value
-                Token::Symbol => {
-                    // NUMBERPOINTS=n is a documented record option, not a named parameter.
-                    // Capture it as a KeyValue node (ignored by lowering) so it does not
-                    // become a phantom theta and shift the positional .ext estimate mapping.
-                    if tok.text.eq_ignore_ascii_case("NUMBERPOINTS") {
-                        node.children
-                            .push(CstChild::Node(self.parse_record_option()?));
-                        continue;
-                    }
-
-                    let mut param = CstNode::new(NodeKind::Param);
-                    self.eat(&mut param);
-                    self.collect_trivia(&mut param);
-                    self.expect(Token::Equals, &mut param)?;
-                    self.collect_trivia(&mut param);
-
-                    let next = self.peek_or_eof(&[
-                        Token::LeftParen,
-                        Token::Int,
-                        Token::Float,
-                        Token::Infinity,
-                    ])?;
-                    match next.token {
-                        Token::LeftParen => {
-                            param
-                                .children
-                                .push(CstChild::Node(self.parse_params_parens()?));
-                        }
-                        Token::Int | Token::Float | Token::Infinity => {
-                            self.eat(&mut param);
-                        }
-                        _ => {
-                            return Err(Diagnostic::parse(
-                                ParseErrorKind::UnexpectedToken {
-                                    expected: vec![
-                                        Token::LeftParen,
-                                        Token::Int,
-                                        Token::Float,
-                                        Token::Infinity,
-                                    ],
-                                    found: next.token.clone(),
-                                },
-                                next.span.clone(),
-                            ));
-                        }
-                    }
-
-                    // maybe there's xN syntax
-                    self.maybe_parse_repeat(&mut param);
-                    // maybe there's FIX/FIXED
-                    self.maybe_parse_fix(&mut param);
-                    node.children.push(CstChild::Node(param));
-                }
-
-                Token::Comment => {
-                    self.eat(&mut node);
-                }
-                _ => {
-                    return Err(Diagnostic::parse(
-                        ParseErrorKind::UnexpectedInRecord {
-                            record: "$THETA",
-                            found: tok.text.clone(),
-                        },
-                        tok.span.clone(),
-                    ));
-                }
+            let start = self.checkpoint(&node);
+            if let Err(d) = self.parse_theta_item(&mut node) {
+                self.recover_item(&mut node, start, d)?;
             }
         }
 
@@ -1251,137 +1101,9 @@ impl Parser {
         // then parse everything else
         while !self.at_end_of_record() {
             self.collect_trivia(&mut node);
-
-            let tok = self.peek_or_eof(&[
-                Token::Int,
-                Token::Float,
-                Token::Infinity,
-                Token::LeftParen,
-                Token::Symbol,
-            ])?;
-
-            match &tok.token {
-                Token::Int | Token::Float | Token::Infinity => {
-                    let mut param = CstNode::new(NodeKind::Param);
-                    self.eat(&mut param);
-                    // Attach all inline flags on the same line to this param
-                    self.maybe_parse_omega_sigma_flags(&mut param);
-                    node.children.push(CstChild::Node(param));
-                }
-                Token::LeftParen => {
-                    // OMEGA/SIGMA: (value [flags]) [xN] [flags]
-                    // The paren content is wrapped in a Parens child of Param so the
-                    // lowerer can distinguish inside-paren from outside-paren flags
-                    // structurally rather than by scanning for raw token types.
-                    let mut param = CstNode::new(NodeKind::Param);
-                    let mut parens = CstNode::new(NodeKind::Parens);
-                    self.eat(&mut parens); // (
-                    self.collect_trivia(&mut parens);
-                    let tok = self.peek_or_eof(&[Token::Int, Token::Float, Token::Infinity])?;
-                    if matches!(tok.token, Token::Int | Token::Float | Token::Infinity) {
-                        self.eat(&mut parens);
-                    } else {
-                        return Err(Diagnostic::parse(
-                            ParseErrorKind::UnexpectedToken {
-                                expected: vec![Token::Int, Token::Float, Token::Infinity],
-                                found: tok.token.clone(),
-                            },
-                            tok.span.clone(),
-                        ));
-                    }
-
-                    // Flags inside parens go into the Parens node.
-                    while let Some(t) = self.peek_non_trivia()
-                        && t.token == Token::Symbol
-                        && Self::is_omega_sigma_flag(&t.text)
-                    {
-                        self.collect_trivia(&mut parens);
-                        let mut flag = CstNode::new(NodeKind::Flag);
-                        self.eat(&mut flag);
-                        parens.children.push(CstChild::Node(flag));
-                    }
-
-                    self.collect_trivia(&mut parens);
-                    self.expect(Token::RightParen, &mut parens)?;
-                    param.children.push(CstChild::Node(parens));
-                    self.maybe_parse_repeat(&mut param);
-                    // Flags after ) but on the same line also attach to this param.
-                    self.maybe_parse_omega_sigma_flags(&mut param);
-                    node.children.push(CstChild::Node(param));
-                }
-                Token::Symbol if Self::is_omega_sigma_flag(&tok.text) => {
-                    let mut flag = CstNode::new(NodeKind::Flag);
-                    self.eat(&mut flag);
-                    node.children.push(CstChild::Node(flag));
-                }
-                Token::Symbol => {
-                    let upper = tok.text.to_uppercase();
-                    match upper.as_str() {
-                        // SAME or SAME(m)
-                        "SAME" => {
-                            same_span = Some(tok.span.clone());
-                            let mut same = CstNode::new(NodeKind::Same);
-                            self.eat(&mut same);
-                            // SAME(m) permitted since NONMEM 7.3
-                            if matches!(self.peek_non_trivia(), Some(t) if t.token == Token::LeftParen)
-                            {
-                                self.collect_trivia(&mut same);
-                                self.eat(&mut same); // (
-                                self.collect_trivia(&mut same);
-                                self.expect(Token::Int, &mut same)?;
-                                self.collect_trivia(&mut same);
-                                self.expect(Token::RightParen, &mut same)?;
-                            }
-                            node.children.push(CstChild::Node(same));
-                        }
-                        "NAMES" => {
-                            node.children.push(CstChild::Node(self.parse_names()?));
-                        }
-                        "VALUES" => {
-                            node.children.push(CstChild::Node(self.parse_values()?));
-                        }
-                        "NUMBERPOINTS" => {
-                            node.children
-                                .push(CstChild::Node(self.parse_record_option()?));
-                        }
-                        _ => {
-                            // label=value(s) [flags]
-                            let mut param = CstNode::new(NodeKind::Param);
-                            self.eat(&mut param); // label
-                            self.collect_trivia(&mut param);
-                            self.expect(Token::Equals, &mut param)?;
-                            self.collect_trivia(&mut param);
-
-                            // A label names exactly one value. The values after it,
-                            // such as the rest of a BLOCK row, are parameters of their own.
-                            let next =
-                                self.peek_or_eof(&[Token::Int, Token::Float, Token::Infinity])?;
-                            if !matches!(next.token, Token::Int | Token::Float | Token::Infinity) {
-                                return Err(Diagnostic::parse(
-                                    ParseErrorKind::LabelWithoutValue {
-                                        found: next.text.clone(),
-                                    },
-                                    next.span.clone(),
-                                ));
-                            }
-                            self.eat(&mut param);
-
-                            // Attach inline flags on the same line
-                            self.maybe_parse_omega_sigma_flags(&mut param);
-
-                            node.children.push(CstChild::Node(param));
-                        }
-                    }
-                }
-                _ => {
-                    return Err(Diagnostic::parse(
-                        ParseErrorKind::UnexpectedInRecord {
-                            record: "$OMEGA/$SIGMA",
-                            found: tok.text.clone(),
-                        },
-                        tok.span.clone(),
-                    ));
-                }
+            let start = self.checkpoint(&node);
+            if let Err(d) = self.parse_omega_sigma_item(&mut node, &mut same_span) {
+                self.recover_item(&mut node, start, d)?;
             }
         }
 
@@ -1405,6 +1127,481 @@ impl Parser {
     // https://nmhelp.tingjieguo.com/IV/III#III.III.III.B.11.%20$SIGMA%20Record
     fn parse_sigma(&mut self) -> Result<CstNode, Diagnostic> {
         self.parse_omega_sigma(NodeKind::Sigma)
+    }
+
+    fn parse_input_item(&mut self, node: &mut CstNode) -> Result<(), Diagnostic> {
+        let tok = self.peek_or_eof(&[Token::Symbol, Token::Comma])?;
+        // Commas can be used to separate items
+        if tok.token == Token::Comma {
+            self.eat(node);
+            return Ok(());
+        }
+
+        if tok.token != Token::Symbol {
+            return Err(Diagnostic::parse(
+                ParseErrorKind::UnexpectedToken {
+                    expected: vec![Token::Symbol],
+                    found: tok.token.clone(),
+                },
+                tok.span.clone(),
+            ));
+        }
+        if !is_valid_label(&tok.text) {
+            return Err(Diagnostic::parse(
+                ParseErrorKind::InvalidLabel {
+                    text: tok.text.clone(),
+                },
+                tok.span.clone(),
+            ));
+        }
+
+        let mut col_node = CstNode::new(NodeKind::InputColumn);
+        self.eat(&mut col_node);
+        self.collect_trivia(&mut col_node);
+        // Now we check for `= alias`
+        if matches!(self.peek(), Some(t) if t.token == Token::Equals) {
+            self.eat(&mut col_node);
+            self.collect_trivia(&mut col_node);
+            match self.peek() {
+                Some(t) if t.token == Token::Symbol => {
+                    if !is_valid_label(&t.text) {
+                        return Err(Diagnostic::parse(
+                            ParseErrorKind::InvalidLabel {
+                                text: t.text.clone(),
+                            },
+                            t.span.clone(),
+                        ));
+                    }
+                    self.eat(&mut col_node);
+                }
+                other => {
+                    return Err(match other {
+                        Some(t) => Diagnostic::parse(
+                            ParseErrorKind::UnexpectedToken {
+                                expected: vec![Token::Symbol],
+                                found: t.token.clone(),
+                            },
+                            t.span.clone(),
+                        ),
+                        None => Diagnostic::parse(
+                            ParseErrorKind::UnexpectedEof {
+                                expected: vec![Token::Symbol],
+                            },
+                            self.eof_span(),
+                        ),
+                    });
+                }
+            }
+        }
+        node.children.push(CstChild::Node(col_node));
+        Ok(())
+    }
+
+    fn parse_data_item(&mut self, node: &mut CstNode) -> Result<(), Diagnostic> {
+        match self.peek_or_eof(&[Token::Symbol, Token::Comma])? {
+            // optional , between flags
+            tok if tok.token == Token::Comma => {
+                self.eat(node);
+                return Ok(());
+            }
+            tok if tok.token == Token::Symbol => {
+                let keyword = crate::keywords::canonicalize_data_option(&tok.text);
+
+                match keyword.as_str() {
+                    // key-value with filters as value
+                    "IGNORE" | "ACCEPT" | "TRANSLATE" => {
+                        let mut kv = CstNode::new(NodeKind::KeyValue);
+                        self.eat(&mut kv);
+                        self.collect_trivia(&mut kv);
+
+                        // Optional = as something like IGN(ID.EQ.3.14) is valid
+                        if matches!(self.peek(), Some(t) if t.token == Token::Equals) {
+                            self.eat(&mut kv);
+                            self.collect_trivia(&mut kv);
+                        }
+
+                        match self.peek() {
+                            Some(t) if t.token == Token::LeftParen => {
+                                // Inline filter list: (DVID.EQ.3) or (AGE.GT.3,SEX.EQ.1)
+                                let mut parens = CstNode::new(NodeKind::Parens);
+                                self.eat(&mut parens);
+
+                                loop {
+                                    self.collect_trivia(&mut parens);
+
+                                    match self.peek().map(|t| &t.token) {
+                                        Some(Token::RightParen) => {
+                                            self.eat(&mut parens);
+                                            break;
+                                        }
+                                        Some(Token::Comma) => {
+                                            self.eat(&mut parens);
+                                            continue;
+                                        }
+                                        None => {
+                                            return Err(Diagnostic::parse(
+                                                ParseErrorKind::UnexpectedEof {
+                                                    expected: vec![Token::RightParen],
+                                                },
+                                                self.eof_span(),
+                                            ));
+                                        }
+                                        Some(Token::ControlRecord) => {
+                                            // The list was never closed: it ends where the next record starts.
+                                            return Err(Diagnostic::parse(
+                                                ParseErrorKind::UnexpectedToken {
+                                                    expected: vec![Token::RightParen],
+                                                    found: Token::ControlRecord,
+                                                },
+                                                self.tokens[self.idx].span.clone(),
+                                            ));
+                                        }
+                                        _ => {
+                                            // we will actually parse it later when lowering
+                                            let mut filter = CstNode::new(NodeKind::Filter);
+                                            while let Some(tok) = self.peek() {
+                                                match tok.token {
+                                                    Token::Comma
+                                                    | Token::RightParen
+                                                    | Token::ControlRecord => break,
+                                                    _ => self.eat(&mut filter),
+                                                }
+                                            }
+                                            parens.children.push(CstChild::Node(filter));
+                                        }
+                                    }
+                                }
+
+                                kv.children.push(CstChild::Node(parens));
+                            }
+                            Some(t) if !matches!(t.token, Token::ControlRecord | Token::Comma) => {
+                                // Something like IGNORE=#
+                                self.eat(&mut kv);
+                            }
+                            Some(t) => {
+                                return Err(Diagnostic::parse(
+                                    ParseErrorKind::UnexpectedToken {
+                                        expected: vec![Token::LeftParen],
+                                        found: t.token.clone(),
+                                    },
+                                    t.span.clone(),
+                                ));
+                            }
+                            _ => {
+                                return Err(Diagnostic::parse(
+                                    ParseErrorKind::UnexpectedEof {
+                                        expected: vec![Token::LeftParen, Token::Symbol],
+                                    },
+                                    self.eof_span(),
+                                ));
+                            }
+                        }
+
+                        node.children.push(CstChild::Node(kv));
+                    }
+                    // other key values with int/floats/symbol
+                    "NULL" | "RECORDS" | "LRECL" | "LAST20" | "MISDAT" | "REPL" => {
+                        let mut kv = CstNode::new(NodeKind::KeyValue);
+                        self.eat(&mut kv);
+                        self.collect_trivia(&mut kv);
+
+                        // Optional =
+                        if matches!(self.peek(), Some(t) if t.token == Token::Equals) {
+                            self.eat(&mut kv); // =
+                            self.collect_trivia(&mut kv);
+                        }
+
+                        match self.peek() {
+                            Some(t)
+                                if matches!(t.token, Token::Int | Token::Float | Token::Symbol) =>
+                            {
+                                self.eat(&mut kv); // value
+                            }
+                            Some(t) => {
+                                return Err(Diagnostic::parse(
+                                    ParseErrorKind::UnexpectedToken {
+                                        expected: vec![Token::Int, Token::Float, Token::Symbol],
+                                        found: t.token.clone(),
+                                    },
+                                    t.span.clone(),
+                                ));
+                            }
+                            _ => {
+                                return Err(Diagnostic::parse(
+                                    ParseErrorKind::UnexpectedEof {
+                                        expected: vec![Token::Int, Token::Float, Token::Symbol],
+                                    },
+                                    self.eof_span(),
+                                ));
+                            }
+                        }
+
+                        node.children.push(CstChild::Node(kv));
+                    }
+                    // just a flag
+                    "NOWIDE" | "WIDE" | "CHECKOUT" | "NOREWIND" | "REWIND" | "NOOPEN"
+                    | "BLANKOK" | "PRED_IGNORE_DATA" => {
+                        let mut flag = CstNode::new(NodeKind::Flag);
+                        self.eat(&mut flag);
+                        node.children.push(CstChild::Node(flag));
+                    }
+
+                    _ => {
+                        return Err(Diagnostic::parse(
+                            ParseErrorKind::UnknownDataOption {
+                                option: tok.text.clone(),
+                            },
+                            tok.span.clone(),
+                        ));
+                    }
+                }
+            }
+            tok => {
+                return Err(Diagnostic::parse(
+                    ParseErrorKind::UnexpectedToken {
+                        expected: vec![Token::Symbol],
+                        found: tok.token.clone(),
+                    },
+                    tok.span.clone(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_theta_item(&mut self, node: &mut CstNode) -> Result<(), Diagnostic> {
+        let tok = self.peek_or_eof(&[
+            Token::Int,
+            Token::Float,
+            Token::Infinity,
+            Token::LeftParen,
+            Token::Symbol,
+        ])?;
+        match tok.token {
+            Token::ControlRecord => return Ok(()),
+            // Bare number: $THETA 1.5 or $THETA 2.3 FIX
+            Token::Int | Token::Float | Token::Infinity => {
+                let mut param = CstNode::new(NodeKind::Param);
+                self.eat(&mut param);
+
+                // Check for FIX/FIXED after
+                self.maybe_parse_fix(&mut param);
+                node.children.push(CstChild::Node(param));
+            }
+
+            // Parenthesized: (low, init, high) or (init FIX)
+            Token::LeftParen => {
+                node.children.push(CstChild::Node(self.parse_bounds()?));
+            }
+
+            // Named: CL=(0, 1.5, 10) or NAME=value
+            Token::Symbol => {
+                // NUMBERPOINTS=n is a documented record option, not a named parameter.
+                // Capture it as a KeyValue node (ignored by lowering) so it does not
+                // become a phantom theta and shift the positional .ext estimate mapping.
+                if tok.text.eq_ignore_ascii_case("NUMBERPOINTS") {
+                    node.children
+                        .push(CstChild::Node(self.parse_record_option()?));
+                    return Ok(());
+                }
+
+                let mut param = CstNode::new(NodeKind::Param);
+                self.eat(&mut param);
+                self.collect_trivia(&mut param);
+                self.expect(Token::Equals, &mut param)?;
+                self.collect_trivia(&mut param);
+
+                let next = self.peek_or_eof(&[
+                    Token::LeftParen,
+                    Token::Int,
+                    Token::Float,
+                    Token::Infinity,
+                ])?;
+                match next.token {
+                    Token::LeftParen => {
+                        param
+                            .children
+                            .push(CstChild::Node(self.parse_params_parens()?));
+                    }
+                    Token::Int | Token::Float | Token::Infinity => {
+                        self.eat(&mut param);
+                    }
+                    _ => {
+                        return Err(Diagnostic::parse(
+                            ParseErrorKind::UnexpectedToken {
+                                expected: vec![
+                                    Token::LeftParen,
+                                    Token::Int,
+                                    Token::Float,
+                                    Token::Infinity,
+                                ],
+                                found: next.token.clone(),
+                            },
+                            next.span.clone(),
+                        ));
+                    }
+                }
+
+                // maybe there's xN syntax
+                self.maybe_parse_repeat(&mut param);
+                // maybe there's FIX/FIXED
+                self.maybe_parse_fix(&mut param);
+                node.children.push(CstChild::Node(param));
+            }
+
+            Token::Comment => {
+                self.eat(node);
+            }
+            _ => {
+                return Err(Diagnostic::parse(
+                    ParseErrorKind::UnexpectedInRecord {
+                        record: "$THETA",
+                        found: tok.text.clone(),
+                    },
+                    tok.span.clone(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_omega_sigma_item(
+        &mut self,
+        node: &mut CstNode,
+        same_span: &mut Option<Range<usize>>,
+    ) -> Result<(), Diagnostic> {
+        let tok = self.peek_or_eof(&[
+            Token::Int,
+            Token::Float,
+            Token::Infinity,
+            Token::LeftParen,
+            Token::Symbol,
+        ])?;
+
+        match &tok.token {
+            Token::Int | Token::Float | Token::Infinity => {
+                let mut param = CstNode::new(NodeKind::Param);
+                self.eat(&mut param);
+                // Attach all inline flags on the same line to this param
+                self.maybe_parse_omega_sigma_flags(&mut param);
+                node.children.push(CstChild::Node(param));
+            }
+            Token::LeftParen => {
+                // OMEGA/SIGMA: (value [flags]) [xN] [flags]
+                // The paren content is wrapped in a Parens child of Param so the
+                // lowerer can distinguish inside-paren from outside-paren flags
+                // structurally rather than by scanning for raw token types.
+                let mut param = CstNode::new(NodeKind::Param);
+                let mut parens = CstNode::new(NodeKind::Parens);
+                self.eat(&mut parens); // (
+                self.collect_trivia(&mut parens);
+                let tok = self.peek_or_eof(&[Token::Int, Token::Float, Token::Infinity])?;
+                if matches!(tok.token, Token::Int | Token::Float | Token::Infinity) {
+                    self.eat(&mut parens);
+                } else {
+                    return Err(Diagnostic::parse(
+                        ParseErrorKind::UnexpectedToken {
+                            expected: vec![Token::Int, Token::Float, Token::Infinity],
+                            found: tok.token.clone(),
+                        },
+                        tok.span.clone(),
+                    ));
+                }
+
+                // Flags inside parens go into the Parens node.
+                while let Some(t) = self.peek_non_trivia()
+                    && t.token == Token::Symbol
+                    && Self::is_omega_sigma_flag(&t.text)
+                {
+                    self.collect_trivia(&mut parens);
+                    let mut flag = CstNode::new(NodeKind::Flag);
+                    self.eat(&mut flag);
+                    parens.children.push(CstChild::Node(flag));
+                }
+
+                self.collect_trivia(&mut parens);
+                self.expect(Token::RightParen, &mut parens)?;
+                param.children.push(CstChild::Node(parens));
+                self.maybe_parse_repeat(&mut param);
+                // Flags after ) but on the same line also attach to this param.
+                self.maybe_parse_omega_sigma_flags(&mut param);
+                node.children.push(CstChild::Node(param));
+            }
+            Token::Symbol if Self::is_omega_sigma_flag(&tok.text) => {
+                let mut flag = CstNode::new(NodeKind::Flag);
+                self.eat(&mut flag);
+                node.children.push(CstChild::Node(flag));
+            }
+            Token::Symbol => {
+                let upper = tok.text.to_uppercase();
+                match upper.as_str() {
+                    // SAME or SAME(m)
+                    "SAME" => {
+                        *same_span = Some(tok.span.clone());
+                        let mut same = CstNode::new(NodeKind::Same);
+                        self.eat(&mut same);
+                        // SAME(m) permitted since NONMEM 7.3
+                        if matches!(self.peek_non_trivia(), Some(t) if t.token == Token::LeftParen)
+                        {
+                            self.collect_trivia(&mut same);
+                            self.eat(&mut same); // (
+                            self.collect_trivia(&mut same);
+                            self.expect(Token::Int, &mut same)?;
+                            self.collect_trivia(&mut same);
+                            self.expect(Token::RightParen, &mut same)?;
+                        }
+                        node.children.push(CstChild::Node(same));
+                    }
+                    "NAMES" => {
+                        node.children.push(CstChild::Node(self.parse_names()?));
+                    }
+                    "VALUES" => {
+                        node.children.push(CstChild::Node(self.parse_values()?));
+                    }
+                    "NUMBERPOINTS" => {
+                        node.children
+                            .push(CstChild::Node(self.parse_record_option()?));
+                    }
+                    _ => {
+                        // label=value(s) [flags]
+                        let mut param = CstNode::new(NodeKind::Param);
+                        self.eat(&mut param); // label
+                        self.collect_trivia(&mut param);
+                        self.expect(Token::Equals, &mut param)?;
+                        self.collect_trivia(&mut param);
+
+                        // A label names exactly one value. The values after it,
+                        // such as the rest of a BLOCK row, are parameters of their own.
+                        let next =
+                            self.peek_or_eof(&[Token::Int, Token::Float, Token::Infinity])?;
+                        if !matches!(next.token, Token::Int | Token::Float | Token::Infinity) {
+                            return Err(Diagnostic::parse(
+                                ParseErrorKind::LabelWithoutValue {
+                                    found: next.text.clone(),
+                                },
+                                next.span.clone(),
+                            ));
+                        }
+                        self.eat(&mut param);
+
+                        // Attach inline flags on the same line
+                        self.maybe_parse_omega_sigma_flags(&mut param);
+
+                        node.children.push(CstChild::Node(param));
+                    }
+                }
+            }
+            _ => {
+                return Err(Diagnostic::parse(
+                    ParseErrorKind::UnexpectedInRecord {
+                        record: "$OMEGA/$SIGMA",
+                        found: tok.text.clone(),
+                    },
+                    tok.span.clone(),
+                ));
+            }
+        }
+        Ok(())
     }
 }
 

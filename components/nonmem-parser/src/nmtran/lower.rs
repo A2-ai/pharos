@@ -417,7 +417,8 @@ fn lower_expr(child: &NmtranChild, tokens: &[NmtranSpannedToken]) -> NmtranExpr 
             | NmtranNodeKind::Call
             | NmtranNodeKind::Exit
             | NmtranNodeKind::ArgList
-            | NmtranNodeKind::Unknown => NmtranExpr::Ident(n.text(tokens).trim().to_string()),
+            | NmtranNodeKind::Unknown
+            | NmtranNodeKind::Bogus => NmtranExpr::Ident(n.text(tokens).trim().to_string()),
         },
     }
 }

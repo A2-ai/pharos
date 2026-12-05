@@ -3,7 +3,8 @@ use std::ops::Range;
 
 use super::lexer::{NmtranSpannedToken, NmtranToken};
 use crate::cst::{NmtranChild, NmtranCodeBlock, NmtranNode, NmtranNodeKind};
-use crate::errors::{CodeErrorKind, Diagnostic, ParseErrorKind};
+use crate::errors::{CodeErrorKind, Diagnostic, ErrorKind, ParseErrorKind};
+use crate::parser::Mode;
 
 /// Blocks we can expect to close something
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,17 +64,94 @@ fn code_error(kind: CodeErrorKind, span: Range<usize>) -> Diagnostic {
 pub(crate) struct NmtranParser {
     idx: usize,
     tokens: Vec<NmtranSpannedToken>,
+    mode: Mode,
+    diagnostics: Vec<Diagnostic>,
+    /// The terminators of the IF and DO blocks being parsed, innermost last.
+    open: Vec<&'static [BlockTerm]>,
 }
 
 impl NmtranParser {
+    fn new(tokens: Vec<NmtranSpannedToken>, mode: Mode) -> Self {
+        Self {
+            tokens,
+            idx: 0,
+            mode,
+            diagnostics: Vec::new(),
+            open: Vec::new(),
+        }
+    }
+
     pub(crate) fn parse(tokens: Vec<NmtranSpannedToken>) -> Result<NmtranCodeBlock, Diagnostic> {
-        let mut parser = Self { tokens, idx: 0 };
+        let mut parser = Self::new(tokens, Mode::Strict);
         let children = parser.parse_stmts_until(&[])?;
         parser.expect_eof()?;
         Ok(NmtranCodeBlock {
             tokens: parser.tokens,
             children,
         })
+    }
+
+    /// Parse abbreviated code, recovering from every error: a statement that cannot be
+    /// read is kept as a `Bogus` node for its whole logical line, a terminator with no
+    /// block to close is kept the same way, and an IF or DO block that is never closed
+    /// ends with the code.
+    pub(crate) fn parse_recovering(
+        tokens: Vec<NmtranSpannedToken>,
+    ) -> (NmtranCodeBlock, Vec<Diagnostic>) {
+        let mut parser = Self::new(tokens, Mode::Recover);
+        let children = parser
+            .parse_stmts_until(&[])
+            .expect("a recovering parse reports errors instead of returning them");
+        debug_assert_eq!(parser.idx, parser.tokens.len());
+        let block = NmtranCodeBlock {
+            tokens: parser.tokens,
+            children,
+        };
+        (block, parser.diagnostics)
+    }
+
+    /// Record `error` and continue, or return it in strict mode.
+    fn report(&mut self, error: Diagnostic) -> Result<(), Diagnostic> {
+        match self.mode {
+            Mode::Strict => Err(error),
+            Mode::Recover => {
+                self.diagnostics.push(error);
+                Ok(())
+            }
+        }
+    }
+
+    /// The index of the first token that ends at or after `offset`.
+    fn token_at(&self, offset: usize) -> usize {
+        self.tokens.partition_point(|t| t.span.end <= offset)
+    }
+
+    /// Keep the tokens from `start` to the end of the logical line holding token `at`
+    /// (`&` continues a line) as one `Bogus` statement.
+    fn bogus_line(&mut self, start: usize, at: usize) -> NmtranNode {
+        let mut end = at.max(start);
+        while end < self.tokens.len() {
+            if self.tokens[end].token == NmtranToken::Newline {
+                let continued = self.tokens[start..end]
+                    .iter()
+                    .rev()
+                    .find(|t| !t.token.is_trivia())
+                    .is_some_and(|t| t.token == NmtranToken::Ampersand);
+                if !continued {
+                    break;
+                }
+            }
+            end += 1;
+        }
+        let mut children = Vec::new();
+        self.idx = start;
+        while self.idx < end.max(start + 1).min(self.tokens.len()) {
+            self.eat(&mut children);
+        }
+        NmtranNode {
+            kind: NmtranNodeKind::Bogus,
+            children,
+        }
     }
 
     fn eof_span(&self) -> Range<usize> {
@@ -283,12 +361,28 @@ impl NmtranParser {
                 if terminators.contains(&term) {
                     break;
                 }
-                return Err(self.error_here(CodeErrorKind::UnexpectedTerminator {
+                self.report(self.error_here(CodeErrorKind::UnexpectedTerminator {
                     terminator: term.to_string(),
-                }));
+                }))?;
+                // Recovering. A terminator of an enclosing block closes this one too;
+                // any other is kept as a damaged line.
+                if self.open.iter().any(|terms| terms.contains(&term)) {
+                    break;
+                }
+                let start = self.idx;
+                children.push(NmtranChild::Node(self.bogus_line(start, start)));
+                continue;
             }
 
-            children.push(NmtranChild::Node(self.parse_stmt()?));
+            let start = self.idx;
+            match self.parse_stmt() {
+                Ok(node) => children.push(NmtranChild::Node(node)),
+                Err(error) => {
+                    let at = self.token_at(error.span.start);
+                    self.report(error)?;
+                    children.push(NmtranChild::Node(self.bogus_line(start, at)));
+                }
+            }
         }
 
         Ok(children)
@@ -419,7 +513,10 @@ impl NmtranParser {
                 }));
             }
 
-            children.extend(self.parse_stmts_until(IF_TERMINATORS)?);
+            self.open.push(IF_TERMINATORS);
+            let body = self.parse_stmts_until(IF_TERMINATORS);
+            self.open.pop();
+            children.extend(body?);
             self.collect_trivia(&mut children, true);
 
             if self.peek_is(NmtranToken::ElseIfKw) {
@@ -437,7 +534,10 @@ impl NmtranParser {
                         }));
                     }
 
-                    children.extend(self.parse_stmts_until(ELSE_TERMINATORS)?);
+                    self.open.push(ELSE_TERMINATORS);
+                    let body = self.parse_stmts_until(ELSE_TERMINATORS);
+                    self.open.pop();
+                    children.extend(body?);
                     self.collect_trivia(&mut children, true);
                     self.expect_end_keyword(
                         &mut children,
@@ -479,7 +579,17 @@ impl NmtranParser {
             return Ok(());
         }
 
-        if self.peek_is(NmtranToken::EndKw) {
+        // `END` followed by another keyword belongs to an enclosing block. Strict parsing
+        // reports what follows the `END`; recovery leaves both for the enclosing block.
+        let split_follows = self.peek_non_trivia().is_some_and(|(i, t)| {
+            t.token == NmtranToken::EndKw
+                && self
+                    .tokens
+                    .get(self.skip_ws_comments_from(i + 1))
+                    .is_some_and(|t| t.token == split_kw)
+        });
+        if self.peek_is(NmtranToken::EndKw) && (split_follows || matches!(self.mode, Mode::Strict))
+        {
             self.eat(children);
             self.collect_trivia(children, false);
             if self.peek_is(split_kw) {
@@ -488,9 +598,25 @@ impl NmtranParser {
             }
         }
 
-        Err(self.error_here(CodeErrorKind::Unterminated {
+        let error = self.error_here(CodeErrorKind::Unterminated {
             terminator: label.to_string(),
-        }))
+        });
+        // Recovering: the block ends here. When the parser stopped because of a
+        // terminator that belongs to an enclosing block, that terminator was already
+        // reported at this place.
+        let already_reported = self.diagnostics.last().is_some_and(|d| {
+            d.span == error.span
+                && matches!(
+                    d.kind,
+                    ErrorKind::Parse(ParseErrorKind::Code(
+                        CodeErrorKind::UnexpectedTerminator { .. }
+                    ))
+                )
+        });
+        if already_reported {
+            return Ok(());
+        }
+        self.report(error)
     }
 
     fn parse_do_while(&mut self) -> Result<NmtranNode, Diagnostic> {
@@ -511,7 +637,10 @@ impl NmtranParser {
             }));
         }
 
-        children.extend(self.parse_stmts_until(DO_TERMINATORS)?);
+        self.open.push(DO_TERMINATORS);
+        let body = self.parse_stmts_until(DO_TERMINATORS);
+        self.open.pop();
+        children.extend(body?);
         self.collect_trivia(&mut children, true);
         self.expect_end_keyword(
             &mut children,

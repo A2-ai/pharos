@@ -55,6 +55,12 @@ pub enum ParseErrorKind {
         found: String,
     },
     SameWithoutBlock,
+    /// A record this parser does not read: one it does not know, such as `$MODEL` or
+    /// `$SIZES`, a misspelling, or an ambiguous abbreviation. Strict parsing passes such a
+    /// record through; only a recovering parse reports it, as a warning.
+    UnreadRecord {
+        name: String,
+    },
     /// A problem in abbreviated code (`$PK`, `$ERROR`, `$DES`, `$PRED`).
     Code(CodeErrorKind),
 }
@@ -111,6 +117,7 @@ impl ParseErrorKind {
             ParseErrorKind::UnknownDataOption { .. } => "syntax/unknown-data-option",
             ParseErrorKind::LabelWithoutValue { .. } => "syntax/label-without-value",
             ParseErrorKind::SameWithoutBlock => "syntax/same-without-block",
+            ParseErrorKind::UnreadRecord { .. } => "syntax/unread-record",
             ParseErrorKind::Code(kind) => kind.code(),
         }
     }
@@ -223,6 +230,10 @@ impl fmt::Display for ParseErrorKind {
             ParseErrorKind::SameWithoutBlock => write!(
                 f,
                 "SAME requires an explicit BLOCK(n) \u{2014} $OMEGA SAME alone is invalid"
+            ),
+            ParseErrorKind::UnreadRecord { name } => write!(
+                f,
+                "the parser does not read {name} records; this one is kept as written"
             ),
             ParseErrorKind::Code(kind) => write!(f, "{kind}"),
         }
@@ -552,7 +563,21 @@ pub struct Diagnostic {
     pub notes: Vec<Note>,
 }
 
+/// How serious a [`Diagnostic`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
 impl ErrorKind {
+    pub fn severity(&self) -> Severity {
+        match self {
+            ErrorKind::Parse(ParseErrorKind::UnreadRecord { .. }) => Severity::Warning,
+            _ => Severity::Error,
+        }
+    }
+
     /// A stable identifier for this kind of problem. See [`ParseErrorKind::code`] and
     /// [`LoweringErrorKind::code`].
     pub fn code(&self) -> &'static str {
@@ -568,6 +593,10 @@ impl Diagnostic {
     /// do not change when a message is reworded.
     pub fn code(&self) -> &'static str {
         self.kind.code()
+    }
+
+    pub fn severity(&self) -> Severity {
+        self.kind.severity()
     }
 
     pub fn new(kind: ErrorKind, span: Range<usize>) -> Self {

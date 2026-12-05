@@ -10,6 +10,8 @@ mod nmtran;
 mod parser;
 mod record_kind;
 #[cfg(test)]
+mod recovery_tests;
+#[cfg(test)]
 mod strict_baseline;
 #[cfg(test)]
 mod test_support;
