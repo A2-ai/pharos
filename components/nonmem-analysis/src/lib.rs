@@ -13,6 +13,7 @@
 pub mod data;
 pub mod diagnostics;
 pub mod flow;
+pub mod ide;
 pub mod line_index;
 pub mod model;
 pub mod symbols;
