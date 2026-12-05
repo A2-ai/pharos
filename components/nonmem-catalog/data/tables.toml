@@ -1,0 +1,389 @@
+# Items that $TABLE can write, and the columns it appends.
+
+catalog_version = "1.0.0"
+reference_version = "7.5"
+
+[[item]]
+name = "<data-item>"
+category = "generic"
+requires_records = ["INPUT"]
+requires_note = "DROP/SKIP items are not in the NONMEM data set (see rule dropped-items)."
+description = "Any label defined in $INPUT (or its synonym), e.g. ID, TIME, AMT, MDV, EVID."
+cite = { source = "viii", at = "$TABLE, list1, data item labels, p. 260" }
+
+[[item]]
+name = "<pred-defined-item>"
+category = "generic"
+requires_note = "Must be a left-hand variable in abbreviated code; at most PDT distinct such labels per problem."
+description = "A variable assigned in abbreviated code ($PK, $ERROR, $PRED, ...) and so stored in NMPRD4."
+cite = { source = "viii", at = "$TABLE, list1, PRED-defined items, p. 261" }
+
+[[item]]
+name = "DV"
+category = "special"
+description = "Dependent variable; appended by default. Shows simulated values when $SIMULATION is present."
+cite = { source = "viii", at = "$TABLE, APPEND, p. 265" }
+
+[[item]]
+name = "PRED"
+category = "special"
+description = "Population prediction at eta=0 (expected value when MRG_ is 1 or 2). Appended by default."
+cite = { source = "viii", at = "PRED RES WRES, PRED, p. 585" }
+
+[[item]]
+name = "RES"
+category = "special"
+description = "Residual DV-PRED. Zero for odd-type data and when MDVRES=1. Appended by default."
+cite = { source = "viii", at = "PRED RES WRES, RES, p. 585" }
+
+[[item]]
+name = "WRES"
+category = "special"
+description = "Weighted residual with weights at eta=0. Zero for odd-type data and when MDVRES=1. Appended by default."
+cite = { source = "viii", at = "PRED RES WRES, WRES, p. 585" }
+
+[[item]]
+name = "NPRED"
+category = "diagnostic"
+description = "Non-conditional, no eta-eps interaction PRED/RES/WRES (NONMEM V style)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "NRES"
+category = "diagnostic"
+description = "Non-conditional, no eta-eps interaction PRED/RES/WRES (NONMEM V style)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "NWRES"
+category = "diagnostic"
+description = "Non-conditional, no eta-eps interaction PRED/RES/WRES (NONMEM V style)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "PREDI"
+category = "diagnostic"
+description = "Non-conditional PRED/RES/WRES with eta-eps interaction (NONMEM VI style)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "RESI"
+category = "diagnostic"
+description = "Non-conditional PRED/RES/WRES with eta-eps interaction (NONMEM VI style)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "WRESI"
+category = "diagnostic"
+description = "Non-conditional PRED/RES/WRES with eta-eps interaction (NONMEM VI style)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "CPRED"
+category = "diagnostic"
+requires_note = "Needs conditional etas (EBEs) from an earlier $EST with MAXEVAL>0; with FO they equal the non-conditional values."
+description = "Conditional (at EBEs), no-interaction PRED/RES/WRES by linear extrapolation; CPRED can be negative."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "CRES"
+category = "diagnostic"
+requires_note = "Needs conditional etas (EBEs) from an earlier $EST with MAXEVAL>0; with FO they equal the non-conditional values."
+description = "Conditional (at EBEs), no-interaction PRED/RES/WRES by linear extrapolation; CPRED can be negative."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "CWRES"
+category = "diagnostic"
+requires_note = "Needs conditional etas (EBEs) from an earlier $EST with MAXEVAL>0; with FO they equal the non-conditional values."
+description = "Conditional (at EBEs), no-interaction PRED/RES/WRES by linear extrapolation; CPRED can be negative."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "CPREDI"
+category = "diagnostic"
+requires_note = "Needs conditional etas (EBEs) from an earlier $EST with MAXEVAL>0; with FO they equal the non-conditional values."
+description = "Conditional PRED/RES/WRES with eta-eps interaction."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "CRESI"
+category = "diagnostic"
+requires_note = "Needs conditional etas (EBEs) from an earlier $EST with MAXEVAL>0; with FO they equal the non-conditional values."
+description = "Conditional PRED/RES/WRES with eta-eps interaction."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "CWRESI"
+category = "diagnostic"
+requires_note = "Needs conditional etas (EBEs) from an earlier $EST with MAXEVAL>0; with FO they equal the non-conditional values."
+description = "Conditional PRED/RES/WRES with eta-eps interaction."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 259" }
+
+[[item]]
+name = "CIPRED"
+category = "diagnostic"
+requires_note = "Conditional (non-FO) estimation; for FO they are evaluated at eta=0. CIWRES uses interaction only if INTERACTION was set."
+description = "Conditional individual prediction, residual and weighted residual at the EBEs."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "CIRES"
+category = "diagnostic"
+requires_note = "Conditional (non-FO) estimation; for FO they are evaluated at eta=0. CIWRES uses interaction only if INTERACTION was set."
+description = "Conditional individual prediction, residual and weighted residual at the EBEs."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "CIWRES"
+category = "diagnostic"
+requires_note = "Conditional (non-FO) estimation; for FO they are evaluated at eta=0. CIWRES uses interaction only if INTERACTION was set."
+description = "Conditional individual prediction, residual and weighted residual at the EBEs."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "CIPREDI"
+category = "diagnostic"
+requires_note = "Conditional (non-FO) estimation; for FO they equal the eta=0 values."
+description = "Conditional individual items with eta-eps interaction; CIWRESI always uses the EBE variance (except FO)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "CIRESI"
+category = "diagnostic"
+requires_note = "Conditional (non-FO) estimation; for FO they equal the eta=0 values."
+description = "Conditional individual items with eta-eps interaction; CIWRESI always uses the EBE variance (except FO)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "CIWRESI"
+category = "diagnostic"
+requires_note = "Conditional (non-FO) estimation; for FO they equal the eta=0 values."
+description = "Conditional individual items with eta-eps interaction; CIWRESI always uses the EBE variance (except FO)."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "EPRED"
+category = "diagnostic"
+requires_note = "Monte Carlo, computed in the Table Step."
+description = "Monte Carlo expected PRED/RES/WRES over the eta distribution; EWRES is the Monte Carlo analogue of CWRESI."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "ERES"
+category = "diagnostic"
+requires_note = "Monte Carlo, computed in the Table Step."
+description = "Monte Carlo expected PRED/RES/WRES over the eta distribution; EWRES is the Monte Carlo analogue of CWRESI."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "EWRES"
+category = "diagnostic"
+requires_note = "Monte Carlo, computed in the Table Step."
+description = "Monte Carlo expected PRED/RES/WRES over the eta distribution; EWRES is the Monte Carlo analogue of CWRESI."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "ECWRES"
+category = "diagnostic"
+requires_note = "Monte Carlo; also needs EBEs from an earlier $EST with MAXEVAL>0."
+description = "Monte Carlo analogue of CWRES: predictions sampled over etas, residual variance at the EBEs."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "NPDE"
+category = "diagnostic"
+requires_note = "Not available for general (non-normal) likelihood data; NPDE_MODE=1 while computed."
+description = "Normalized prediction distribution error, decorrelated within subject; Monte Carlo."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "NPD"
+category = "diagnostic"
+requires_note = "Works with non-normal data when CDF_L (and DV_LOQ etc.) are set in $ERROR/$PRED."
+description = "Prediction distribution error without decorrelation; Monte Carlo."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "OBJI"
+category = "diagnostic"
+description = "Individual objective function value (as in root.phi); they sum to the total."
+cite = { source = "viii", at = "$TABLE, list1 special diagnostic items, p. 260" }
+
+[[item]]
+name = "NIPRED"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NPRED. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "IPREDI"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NPRED. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "IPRD"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NPRED. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "NIRES"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NRES. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "IRESI"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NRES. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "IRS"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NRES. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "NIWRES"
+category = "diagnostic-placeholder"
+description = "Placeholder item; an individual weighted residual at eta=0. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "IWRESI"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NIWRES. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "IWRS"
+category = "diagnostic-placeholder"
+description = "Placeholder item; documented as equal to NIWRES. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "EIPRED"
+category = "diagnostic-placeholder"
+requires_note = "Monte Carlo, computed in the Table Step."
+description = "Placeholder item; documented as equal to EPRED. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "EIRES"
+category = "diagnostic-placeholder"
+requires_note = "Monte Carlo, computed in the Table Step."
+description = "Placeholder item; documented as equal to ERES. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "EIWRES"
+category = "diagnostic-placeholder"
+requires_note = "Monte Carlo, computed in the Table Step."
+description = "Placeholder item; a Monte Carlo individual weighted residual. Little added statistical value."
+cite = { source = "iv", at = "§III.B.16 $TABLE Record, footnote: special diagnostic items, p. 60" }
+
+[[item]]
+name = "ETA(n)"
+category = "eta"
+requires_note = "Zero unless conditional estimates exist (METHOD=1 or POSTHOC), simulation with ONLYSIM, or $NONPARAMETRIC ETAS."
+description = "Conditional (or simulated) value of eta n. Output label is ETA1..ETA9 then ET10, ET11, ..."
+cite = { source = "viii", at = "$TABLE, list1, ETA labels, p. 260" }
+
+[[item]]
+name = "ETAn"
+category = "eta"
+requires_note = "Same display rules as ETA(n)."
+description = "Same as ETA(n), e.g. ETA1, ETA12. n is limited by LVR."
+cite = { source = "viii", at = "$TABLE, list1, ETA labels, p. 260" }
+
+[[item]]
+name = "ETAS(list)"
+category = "eta"
+requires_note = "LAST is the highest eta, or NPOPETAS from $MSFI (7.4+). $SCATTER ignores implied endings."
+description = "Range of etas: ETAS(k:n), ETAS(k:LAST); 7.4 adds TO, BY steps and number lists. ETAS(k) alone means k to LAST."
+cite = { source = "viii", at = "$TABLE, list1, ETAS, p. 260" }
+
+[[item]]
+name = "ETA(label)"
+category = "eta"
+requires_records = ["ABBREVIATED"]
+requires_note = "Label must be defined before use; column label substitution is controlled by NOSUB."
+description = "Symbolic eta label from $ABBR REPLACE (or a 7.5 $OMEGA label), e.g. ETA(CL); other replaced names like ETAQQ(CL) too."
+cite = { source = "viii", at = "$TABLE, list1, $ABBR REPLACE labels, p. 260" }
+
+[[item]]
+name = "COM(k)"
+category = "nmprd4"
+description = "Reserved position k of NMPRD4 (user-supplied code). Shown as :k in output. k must not exceed COMRES if abbreviated code exists."
+cite = { source = "viii", at = "$TABLE, list1, reserved positions of NMPRD4, p. 261" }
+
+[[item]]
+name = ":nnnn"
+category = "nmprd4"
+description = "Short form of COM(k) and the label used in output; leading zeros pad k."
+cite = { source = "viii", at = "$TABLE, list1, reserved positions of NMPRD4, p. 261" }
+
+[[item]]
+name = "Annnnn"
+category = "generated"
+description = "NM-TRAN generated variable (A00nnn, A01nnn, C00nnn, D00nnn, E00nnn, F00nnn, P00nnn), e.g. derivatives."
+cite = { source = "viii", at = "$TABLE, list1, NM-TRAN-defined items, p. 261" }
+
+[[item]]
+name = "nnnn"
+category = "generated"
+description = "Four-digit label for a generated variable: 0nnn=A00nnn, 1nnn=A01nnn, 2nnn=C00nnn, 3nnn=D00nnn, 4nnn=E00nnn, 5nnn=F00nnn, 6nnn=P00nnn."
+cite = { source = "viii", at = "$TABLE, list1, NM-TRAN-defined items, p. 261" }
+
+[[item]]
+name = "VECTRA(n)"
+category = "vector"
+description = "Element n (1-9) of abbreviated-code vector VECTRA; also VA_n. Output label VA_n."
+cite = { source = "viii", at = "$TABLE, list1, VECTRA, p. 261" }
+
+[[item]]
+name = "VECTRB(n)"
+category = "vector"
+description = "Element n (1-9) of VECTRB, documented only as 'similarly' to VECTRA; VB_n form assumed."
+cite = { source = "viii", at = "$TABLE, list1, VECTRA, p. 261" }
+
+[[item]]
+name = "VECTRC(n)"
+category = "vector"
+description = "Element n (1-9) of VECTRC, documented only as 'similarly' to VECTRA; VC_n form assumed."
+cite = { source = "viii", at = "$TABLE, list1, VECTRA, p. 261" }
+
+[[item]]
+name = "Gk1"
+category = "derivative"
+requires_note = "Error if no generated variable computes it (e.g. G41 with 3 etas); assign G41=0 in code to force a placeholder."
+description = "G(k,1): partial of the prediction w.r.t. eta k. Not reserved: only used if the name is not otherwise defined."
+cite = { source = "viii", at = "$TABLE, list1, Elements of G and H, p. 261" }
+
+[[item]]
+name = "Hk1"
+category = "derivative"
+requires_note = "Error if not computed; same placeholder workaround as Gk1."
+description = "H(k,1): partial of the prediction w.r.t. eps k (HHk1 is read as Hk1). Not reserved; only if not otherwise defined."
+cite = { source = "viii", at = "$TABLE, list1, Elements of G and H, p. 261" }
+
+[[item]]
+name = "<item>_SE"
+category = "generated-column"
+description = "Standard-error column appended after each user-defined item when VARCALC=1 or 3; not listed by the user."
+cite = { source = "viii", at = "$TABLE, VARCALC=[0|1|2|3](NM74,NM75), p. 266" }
+
+[[item]]
+name = "IPRED"
+category = "user-variable"
+requires_note = "Undefined unless assigned in abbreviated code; a language server should not treat it as built in."
+description = "Not a reserved item: a conventional name the user assigns in $ERROR/$PRED (e.g. IPRED=F). Reserved analogues: IPRD, CIPRED."
+cite = { source = "viii", at = "DISPLAYED PRED-DEFINED ITEMS, example #3, p. 397" }
+
+[[appended]]
+columns = ["DV", "PRED", "RES", "WRES"]
+description = "With APPEND (default) these are the last four $TABLE columns; with no list1 only they appear. NOAPPEND removes them; listing CWRES etc. does not."
+cite = { source = "viii", at = "$TABLE, APPEND, p. 265" }

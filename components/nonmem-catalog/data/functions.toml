@@ -1,0 +1,962 @@
+# Functions of abbreviated code, and the parameter arrays THETA, ETA and EPS.
+
+catalog_version = "1.0.0"
+reference_version = "7.5"
+
+[[function]]
+name = "EXP"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "e raised to the power x"
+aliases = ["DEXP"]
+description = "Exponential function (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "LOG"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "natural logarithm of x"
+aliases = ["DLOG"]
+description = "Natural logarithm (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "LOG10"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "base-10 logarithm of x"
+description = "Common (base-10) logarithm (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "SQRT"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "square root of x"
+aliases = ["DSQRT"]
+description = "Square root (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "SIN"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "sine of x"
+description = "Sine (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "COS"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "cosine of x"
+description = "Cosine (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "TAN"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "tangent of x"
+description = "Tangent (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "ASIN"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "arcsine of x"
+description = "Arcsine (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "ACOS"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "arccosine of x"
+description = "Arccosine (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "ATAN"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "arctangent of x"
+description = "Arctangent (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "ABS"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "absolute value of x"
+aliases = ["DABS"]
+description = "Absolute value (FORTRAN intrinsic)."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable.", "Derivative w.r.t. eta is taken as dX/deta (undefined at 0); if X affects the objective it must keep one sign."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "INT"
+category = "math"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "x truncated to an integer value (as double precision)"
+description = "Integer part of x (FORTRAN intrinsic); for non-negative x, the largest integer not above x."
+notes = ["Discontinuous; no derivatives. Should not affect the objective outside a simulation block, or estimation will probably fail.", "Do not use in $DES derivative code; compute in $PK and drive $DES with MTIME flags instead."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "MOD"
+category = "math"
+min_args = 2
+max_args = 2
+arguments = ["i", "j"]
+returns = "remainder of i divided by j"
+min_version = "7.3"
+description = "Remainder (FORTRAN intrinsic). Both arguments must be integer or both real, e.g. MOD(TIME,24.0D+00)."
+notes = ["Discontinuous; no derivatives. Should not affect the objective outside a simulation block, or estimation will probably fail.", "Do not use in $DES derivative code; compute in $PK and drive $DES with MTIME flags instead."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "MIN"
+category = "math"
+min_args = 2
+arguments = ["a1", "a2", "..."]
+returns = "smallest of the arguments"
+min_version = "7.3"
+description = "Smallest of two or more arguments (FORTRAN intrinsic)."
+notes = ["Discontinuous; no derivatives. Should not affect the objective outside a simulation block, or estimation will probably fail.", "Do not use in $DES derivative code; compute in $PK and drive $DES with MTIME flags instead.", "A data item used as an argument should also appear elsewhere in the same code block.", "More than two arguments are accepted, per the guide's MAX(VAL1,VAL2,VAL3...) form."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "MAX"
+category = "math"
+min_args = 2
+arguments = ["a1", "a2", "..."]
+returns = "largest of the arguments"
+min_version = "7.3"
+description = "Largest of two or more arguments (FORTRAN intrinsic)."
+notes = ["Discontinuous; no derivatives. Should not affect the objective outside a simulation block, or estimation will probably fail.", "Do not use in $DES derivative code; compute in $PK and drive $DES with MTIME flags instead.", "A data item used as an argument should also appear elsewhere in the same code block.", "More than two arguments are accepted, per the guide's MAX(VAL1,VAL2,VAL3...) form."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "PHI"
+category = "nonmem"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "cumulative distribution function value at x"
+description = "NONMEM utility: cumulative distribution function; used e.g. for below-limit likelihoods."
+notes = ["A random-variable argument is allowed, but no eta derivatives are computed."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "GAMLN"
+category = "nonmem"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "natural log of the gamma function at x"
+min_version = "7.3"
+description = "NONMEM utility: log-gamma; EXP(GAMLN(X+1)) gives X factorial. Continuous, so usable in the objective."
+notes = ["ETA/EPS derivatives are computed when the argument is a random variable.", "If the argument is a random variable it must always be positive."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 73" }
+
+[[function]]
+name = "PLOG"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "log of x, with tiny x replaced by SMALLZ (about 2.8E-103)"
+min_version = "7.4"
+description = "Protected LOG. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PLOG10"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "log10 of x, with tiny x replaced by SMALLZ"
+min_version = "7.4"
+description = "Protected LOG10. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PSQRT"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "square root of x, 0 at the zero edge"
+min_version = "7.4"
+description = "Protected SQRT. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name.", "Guide IV/VIII say 0 is returned for x=0; intro7 says for x<=0."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PEXP"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "exp of x with large x capped to avoid overflow"
+min_version = "7.4"
+description = "Protected EXP. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name.", "The overflow cap differs between guides (40 in IV/VIII 7.5, 100 in intro7 7.5, 350 in intro7 7.6)."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PDZ"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "1/x, using SMALLZ when |x| is below SMALLZ"
+min_version = "7.4"
+description = "Protected reciprocal (guards divide by zero). NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PZR"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "x, or SMALLZ when |x| is below SMALLZ"
+min_version = "7.4"
+description = "Guard against zero. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PNP"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "x, or SMALLZ when x is below SMALLZ"
+min_version = "7.4"
+description = "Guard against non-positive values. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PHE"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "x, capped at 100"
+min_version = "7.4"
+description = "Guard against high exponents; PEXP(x) equals EXP(PHE(x)). NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PNG"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "x, or 0 when x is negative"
+min_version = "7.4"
+description = "Guard against negative values. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PTAN"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "tan of x without infinite results near pi/2"
+min_version = "7.4"
+description = "Protected TAN. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PATAN"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "atan of x, protected for large inputs"
+min_version = "7.4"
+description = "Protected ATAN. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PASIN"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "asin of x; |x| just above 1 is snapped to +/-1"
+min_version = "7.4"
+description = "Protected ASIN; clearly out-of-range values still fail. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "PACOS"
+category = "protected"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "acos of x; |x| just above 1 is snapped to +/-1"
+min_version = "7.4"
+description = "Protected ACOS; clearly out-of-range values still fail. NaN and huge inputs are clamped first."
+notes = ["Companion first/second derivative routines (e.g. PLOGD1, PLOGD2) let NM-TRAN compute analytic derivatives.", "May not be used as a user-defined variable name."]
+cite = { source = "iv", at = "§IV.J.6 PROTECT functions, p. 99-100" }
+
+[[function]]
+name = "RANDMT"
+category = "random"
+min_args = 1
+max_args = 1
+arguments = ["N"]
+returns = "a random number from NONMEM's current source"
+min_version = "7.5"
+description = "Random number usable during estimation or other steps; source and seed follow $EST, $SIML or $TABLE settings."
+notes = ["Requires USE NM_INTERFACE, normally via 'include nonmem_reserved_general' in the code block."]
+cite = { source = "viii", at = "RANDMT,RANDMTU, Usage, p. 597" }
+
+[[function]]
+name = "RANDMTU"
+category = "random"
+min_args = 4
+max_args = 4
+arguments = ["N", "SOURCE", "STARTSEED", "RANM"]
+returns = "a random number from a user-controlled source"
+min_version = "7.5"
+description = "Random number with user-managed seed sources, independent of CALL RANDOM; usable in all steps."
+notes = ["Requires USE NM_INTERFACE, normally via 'include nonmem_reserved_general' in the code block.", "Sources other than 0 are not preserved correctly under parallelisation."]
+cite = { source = "viii", at = "RANDMT,RANDMTU, Usage, p. 597-598" }
+
+[[function]]
+name = "TFI"
+category = "include-file"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "text representation of x"
+description = "Text from integer: converts an integer to text; declared in nonmem_reserved_general."
+notes = ["Available only after 'include nonmem_reserved_general' (file copied to the run directory)."]
+cite = { source = "viii", at = "ABBREVIATED CODE, Reserved and other functions, p. 290" }
+
+[[function]]
+name = "TFD"
+category = "include-file"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "text representation of x"
+description = "Text from double: converts a double precision value to text; declared in nonmem_reserved_general."
+notes = ["Available only after 'include nonmem_reserved_general' (file copied to the run directory)."]
+cite = { source = "viii", at = "ABBREVIATED CODE, Reserved and other functions, p. 290" }
+
+[[function]]
+name = "FUNCA"
+category = "user-defined"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "value from user FORTRAN code, which also supplies first and second derivatives"
+description = "Reserved user-function name. FUNCB-FUNCZ and (7.4) FUNCxy/FUNCxyz work the same; see rule reserved-function-family."
+notes = ["Called with exactly one argument; NM-TRAN supplies the derivative arrays.", "Its FORTRAN code must be supplied via $SUBROUTINES OTHER=file; otherwise NONMEM reports it was called without code.", "Without a subscript or argument, FUNCA is an ordinary variable.", "Before 7.4: at most 9 vector elements and 9 uses per reserved function; 7.4 lifts these via $ABBR FUNCTION."]
+cite = { source = "iv", at = "§IV.B General Restrictions, p. 74" }
+
+[[function]]
+name = "PASS"
+category = "subroutine"
+min_args = 1
+max_args = 1
+arguments = ["MODE"]
+returns = "no value; MODE is set to 0 when no records remain"
+records = ["PRED", "INFN"]
+description = "CALL PASS(MODE) steps through data records for transgeneration at ICALL 0, 1 or 3."
+notes = ["Must be written exactly CALL PASS(MODE); MODE then becomes a reserved integer usable only with PASS.", "Only in $PRED initialization/finalization blocks and $INFN; DO WHILE(DATA) generates these calls."]
+cite = { source = "viii", at = "ABBREVIATED CODE, Special statements, p. 285" }
+
+[[function]]
+name = "SUPP"
+category = "subroutine"
+min_args = 2
+max_args = 2
+arguments = ["ie", "ic"]
+returns = "no value"
+records = ["PRED", "INFN"]
+description = "CALL SUPP(ie,ic) suppresses parts of the NONMEM report."
+notes = ["Arguments must be the integer constants 0 or 1 in abbreviated code.", "Only in $PRED initialization/finalization blocks and $INFN (ICALL 0, 1 or 3)."]
+cite = { source = "viii", at = "ABBREVIATED CODE, Special statements, p. 285-286" }
+
+[[function]]
+name = "RANDOM"
+category = "subroutine"
+min_args = 2
+max_args = 2
+arguments = ["n", "R"]
+returns = "no value; R receives a number from source n"
+records = ["PRED", "PK", "ERROR"]
+description = "CALL RANDOM(n,R) draws from a $SIMULATION random source."
+notes = ["R becomes a reserved variable and may not be used outside the block(s) with the call.", "Simulation (ICALL=4) and expectation/data-average (ICALL=5) blocks; the init/fin entry also lists it.", "Source 1 is normally used by NONMEM for ETA/EPS, so calls typically use n > 1."]
+cite = { source = "viii", at = "ABBREVIATED CODE, Special statements, p. 286" }
+
+[[function]]
+name = "SIMETA"
+category = "subroutine"
+min_args = 1
+max_args = 1
+arguments = ["ETA"]
+returns = "no value; ETA is redrawn"
+records = ["PRED", "PK", "ERROR"]
+description = "CALL SIMETA(ETA) redraws ETA values, e.g. to truncate their distribution."
+notes = ["Only in simulation blocks (ICALL=4); forbidden in initialization/finalization blocks.", "NM-TRAN already generates the required call; explicit calls only obtain new values."]
+cite = { source = "viii", at = "ABBREVIATED CODE, Special statements, p. 286" }
+
+[[function]]
+name = "SIMEPS"
+category = "subroutine"
+min_args = 1
+max_args = 1
+arguments = ["EPS"]
+returns = "no value; EPS is redrawn"
+records = ["PRED", "PK", "ERROR"]
+description = "CALL SIMEPS(EPS) redraws EPS values, e.g. to truncate their distribution."
+notes = ["Only in simulation blocks (ICALL=4); forbidden in initialization/finalization blocks.", "NM-TRAN already generates the required call; explicit calls only obtain new values."]
+cite = { source = "viii", at = "ABBREVIATED CODE, Special statements, p. 286" }
+
+[[function]]
+name = "BERNOULLI"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Bernoulli probability of a 0/1 outcome. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "BERNOULLILOGIT"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Bernoulli with a logit-scale parameter. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "BINOMIAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Binomial count out of N trials. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "BINOMIALLOGIT"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Binomial with a logit-scale probability. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "BETABINOMIAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Beta-binomial count. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "HYPERGEOMETRIC"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Hypergeometric count. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "CATEGORICAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Categorical outcome 1..N with probabilities on a simplex. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order.", "Vector: X(1)=y, X(2)=N, then N-1 probabilities."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "CATEGORICALLOGIT"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Categorical outcome with logit-scale parameters. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order.", "Vector: X(1)=y, X(2)=N, then N-1 logit parameters; the Nth is taken as 0."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "ORDEREDLOGISTIC"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Ordered logistic outcome with cutpoints. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "NEGBINOMIAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Negative binomial count. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "NEGBINOMIAL2"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Negative binomial, mean/dispersion form. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "NEGBINOMIAL2LOG"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Negative binomial, log-mean form. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "POISSON"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Poisson count. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "POISSONLOG"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Poisson with log-rate parameter. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "MULTINOMIAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Multinomial counts (multivariate). Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order.", "Vector: X(1)=K, then K counts, then K-1 probabilities. No CDF routine."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "NORMAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Normal density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "EXPMODNORMAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Exponentially modified normal density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "SKEWNORMAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Skew normal density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "STUDENTT"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Student t density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "DOUBLEEXPONENTIAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Double exponential (Laplace) density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "LOGISTIC"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Logistic density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "GUMBEL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Gumbel density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "LOGNORMAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Log-normal density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "CHISQUARE"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Chi-square density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "INVCHISQUARE"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Inverse chi-square density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "SCALEDINVCHISQUARE"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Scaled inverse chi-square density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "EXPONENTIAL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Exponential density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "GAMMA"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Gamma density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "INVGAMMA"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Inverse gamma density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "WEIBULL"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Weibull density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "FRECHET"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Frechet density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "RAYLEIGH"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Rayleigh density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "PARETO"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Pareto density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "PARETO2"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Pareto type 2 density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "BETA"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Beta density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "DIRICHLET"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Dirichlet density (multivariate). Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order.", "Vector: X(1)=K, then K-1 simplex values, then K alpha values. No CDF routine."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "VONMISES"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the density (or probability) at X(1)"
+min_version = "7.4.2"
+description = "Von Mises (circular) density. Built-in; returns -log(density)."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order.", "No VonMises CDF routine; two random generators exist."]
+cite = { source = "viii", at = "PROBABILITY DENSITY FUNCTIONS, p. 591-592" }
+
+[[function]]
+name = "STUDENTT2"
+category = "probability-density"
+min_args = 1
+max_args = 1
+arguments = ["x"]
+returns = "-log of the Student t density"
+min_version = "7.4.2"
+description = "Alternative coding of STUDENTT in DISTRIB.f90; otherwise equivalent. Not in the Help list."
+notes = ["Declare with $ABBR FUNCTION NAME(vector,dim) and pass the vector; NM-TRAN adds derivative arguments.", "Returns -log(density); the example multiplies by 2 and uses $EST -2LL.", "X(1) holds the observation, then parameters in Stan-manual order."]
+cite = { source = "intro", at = "I.31 Probability Density Functions (NM742), STUDENTT, p. 133" }
+
+[[function]]
+name = "THETA"
+category = "parameter"
+min_args = 1
+max_args = 1
+arguments = ["index"]
+description = "The fixed-effect parameter with this index or label, declared by $THETA."
+cite = { source = "viii", at = "$THETA" }
+
+[[function]]
+name = "ETA"
+category = "parameter"
+min_args = 1
+max_args = 1
+arguments = ["index"]
+description = "The random effect between individuals with this index or label, with variance from $OMEGA."
+cite = { source = "viii", at = "$OMEGA" }
+
+[[function]]
+name = "EPS"
+category = "parameter"
+min_args = 1
+max_args = 1
+arguments = ["index"]
+description = "The residual random effect with this index or label, with variance from $SIGMA."
+cite = { source = "viii", at = "$SIGMA" }
+
+[[function]]
+name = "ERR"
+category = "parameter"
+min_args = 1
+max_args = 1
+arguments = ["index"]
+description = "Another name for EPS(index)."
+cite = { source = "viii", at = "$SIGMA" }

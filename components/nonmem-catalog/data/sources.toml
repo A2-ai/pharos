@@ -1,0 +1,21 @@
+# The NONMEM guides that `cite` refers to.
+
+["iv"]
+title = "NONMEM Users Guide Part IV: NM-TRAN Guide"
+version = "7.5"
+
+["viii"]
+title = "NONMEM Users Guide Part VIII: Help Guide"
+version = "7.5"
+
+["viii-7.6"]
+title = "NONMEM Users Guide Part VIII: Help Guide"
+version = "7.6"
+
+["intro"]
+title = "Introduction to NONMEM 7"
+version = "7.5"
+
+["intro-7.6"]
+title = "Introduction to NONMEM 7"
+version = "7.6"
