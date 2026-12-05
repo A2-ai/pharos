@@ -11,6 +11,7 @@
 //! text too.
 
 pub mod data;
+pub mod diagnostics;
 pub mod flow;
 pub mod line_index;
 pub mod model;
