@@ -1,0 +1,63 @@
+---
+source: components/nonmem-analysis/src/tests.rs
+expression: "dump(&Analysis::new(&text))"
+input_file: components/nonmem-analysis/test_data/two_compartment.ctl
+---
+records:
+  1:1 PROBLEM problem=0
+  2:1 INPUT problem=0
+  3:1 DATA problem=0
+  4:1 SUBROUTINES problem=0
+  6:1 PK problem=0
+  15:1 ERROR problem=0
+  21:1 THETA problem=0
+  30:1 OMEGA problem=0
+  33:1 OMEGA problem=0
+  35:1 SIGMA problem=0
+  37:1 ESTIMATION problem=0
+  38:1 TABLE problem=0
+thetas: None
+  THETA(1) 22:1 init=5 lower=Some(0.0) upper=None fixed=false name=None
+  THETA(2) 23:1 init=50 lower=Some(0.0) upper=None fixed=false name=None
+  THETA(3) 24:1 init=10 lower=Some(0.0) upper=None fixed=false name=None
+  THETA(4) 25:1 init=100 lower=Some(0.0) upper=None fixed=false name=None
+  THETA(5) 26:1 init=1.2 lower=Some(0.0) upper=None fixed=false name=None
+  THETA(6) 27:1 init=0.1 lower=Some(0.0) upper=None fixed=false name=None
+  THETA(7) 28:1 init=0.2 lower=Some(0.0) upper=None fixed=false name=None
+omega: None
+  OMEGA(1,1) 31:1 value=0.1 name=None
+  OMEGA(2,1) 32:1 value=0.01 name=None
+  OMEGA(2,2) 32:6 value=0.1 name=None
+  OMEGA(3,3) 33:8 value=0.3 name=None
+sigma: None
+  SIGMA(1,1) 35:8 value=1 name=None
+bodies:
+  Pk at 6:4
+    7:1 TVCL = reads=["WT"]
+    8:1 CL = reads=["TVCL"]
+    9:1 V2 = reads=[]
+    10:1 Q = reads=[]
+    11:1 V3 = reads=[]
+    12:1 KA = reads=[]
+    13:1 S2 = reads=["V2"]
+  Error at 15:7
+    16:1 IPRED = reads=["F"]
+    17:1 W = reads=["IPRED"]
+    18:1 If reads=["W"]
+      18:13 W = reads=[] conditional
+    19:1 Y = reads=["IPRED", "W"]
+uses:
+  7:8 THETA(1) Some(1)
+  8:19 ETA(1) Some(1)
+  9:8 THETA(2) Some(2)
+  9:23 ETA(2) Some(2)
+  10:8 THETA(3) Some(3)
+  11:8 THETA(4) Some(4)
+  12:8 THETA(5) Some(5)
+  12:23 ETA(3) Some(3)
+  17:10 THETA(6) Some(6)
+  17:25 THETA(7) Some(7)
+  19:15 EPS(1) Some(1)
+table: ["ID", "TIME", "IPRED", "CWRES"] ["NOPRINT", "ONEHEADER", "FILE"] file=Some("sdtab1")
+routines: advan=Some(4) trans=Some(4)
+data: ../data/pk.csv ignore=['@']

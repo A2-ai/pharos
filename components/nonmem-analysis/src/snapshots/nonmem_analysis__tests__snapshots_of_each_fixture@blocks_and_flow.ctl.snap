@@ -1,0 +1,65 @@
+---
+source: components/nonmem-analysis/src/tests.rs
+expression: "dump(&Analysis::new(&text))"
+input_file: components/nonmem-analysis/test_data/blocks_and_flow.ctl
+---
+records:
+  1:1 PROBLEM problem=0
+  2:1 INPUT problem=0
+  3:1 DATA problem=0
+  4:1 SUBROUTINES problem=0
+  5:1 MODEL problem=0
+  6:1 ABBREVIATED problem=0
+  8:1 THETA problem=0
+  9:1 THETA problem=0
+  10:1 OMEGA problem=0
+  11:1 OMEGA problem=0
+  12:1 SIGMA problem=0
+  14:1 PK problem=0
+  29:1 DES problem=0
+  34:1 ERROR problem=0
+thetas: None
+  THETA(1) 8:21 init=3 lower=Some(0.0) upper=None fixed=false name=Some("CL")
+  THETA(2) 8:28 init=30 lower=Some(0.0) upper=None fixed=false name=Some("V")
+  THETA(3) 9:8 init=1 lower=Some(0.0) upper=None fixed=true name=Some("KA")
+omega: None
+  OMEGA(1,1) 10:17 value=0.2 name=None
+  OMEGA(2,1) 10:17 value=0.01 name=None
+  OMEGA(2,2) 10:17 value=0.2 name=None
+  OMEGA(3,3) 11:17 value=0.2 name=None
+  OMEGA(4,3) 11:17 value=0.01 name=None
+  OMEGA(4,4) 11:17 value=0.2 name=None
+sigma: None
+  SIGMA(1,1) 12:8 value=0.04 name=None
+bodies:
+  Pk at 14:4
+    15:1 If reads=["OCC"]
+      16:3 IOV = reads=[] conditional
+    18:3 Else reads=[] conditional
+      18:3 IOV = reads=[] conditional
+    20:1 CL = reads=["IOV"]
+    21:1 V = reads=[]
+    22:1 KA = reads=[]
+    23:1 K = reads=["CL", "V"]
+    24:1 I = reads=[]
+    25:1 DoWhile reads=["I"]
+      26:3 I = reads=["I"] conditional
+  Des at 29:5
+    30:1 DADT(1) = reads=["KA"]
+    31:1 DADT(2) = reads=["KA", "K"]
+    32:1 DADT(3) = reads=[]
+  Error at 34:7
+    35:1 Y = reads=["F"]
+uses:
+  16:9 ETA(OCC1) Some(4)
+  20:6 THETA(CL) Some(1)
+  20:22 ETA(1) Some(1)
+  21:6 THETA(V) Some(2)
+  21:21 ETA(2) Some(2)
+  22:6 THETA(KA) Some(3)
+  35:9 EPS(1) Some(1)
+routines: advan=Some(13) trans=None
+compartment 1 DEPOT ["DEFDOSE"]
+compartment 2 CENTRAL ["DEFOBS"]
+compartment 3 PERIPH []
+data: data.csv ignore=[]

@@ -679,6 +679,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nonmem-analysis"
+version = "0.1.0"
+dependencies = [
+ "glob",
+ "insta",
+ "nonmem-catalog",
+ "nonmem-parser",
+]
+
+[[package]]
 name = "nonmem-catalog"
 version = "0.1.0"
 dependencies = [

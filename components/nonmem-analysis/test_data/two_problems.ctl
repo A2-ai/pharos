@@ -1,0 +1,15 @@
+$PROBLEM First
+$INPUT ID DV
+$DATA a.csv
+$THETA 1 2
+$OMEGA 0.1
+$PRED
+Y = THETA(1) + THETA(2) + ETA(1)
+
+$PROBLEM Second
+$INPUT ID DV
+$DATA b.csv
+$THETA 3
+$OMEGA 0.2
+$PRED
+Y = THETA(1) + ETA(1)

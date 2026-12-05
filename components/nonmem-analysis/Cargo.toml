@@ -1,0 +1,13 @@
+[package]
+name = "nonmem-analysis"
+version = "0.1.0"
+edition = "2024"
+description = "Editor analysis of NONMEM control streams: a semantic model and protocol-free editor features"
+
+[dependencies]
+nonmem-catalog = { path = "../nonmem-catalog" }
+nonmem-parser = { path = "../nonmem-parser" }
+
+[dev-dependencies]
+insta = { workspace = true }
+glob = { workspace = true }
