@@ -1,0 +1,50 @@
+---
+source: components/nonmem-analysis/src/tests.rs
+expression: "dump(&Analysis::new(&text))"
+input_file: components/nonmem-analysis/test_data/damaged.ctl
+---
+records:
+  1:1 PROBLEM problem=0
+  2:1 INPUT problem=0
+  3:1 DATA problem=0
+  4:1 SUBROUTINES problem=0
+  6:1 THETA problem=0 damaged-items
+  7:1 THETA problem=0
+  8:1 OMEGA problem=0
+  10:1 PK problem=0
+  15:1 ERROR problem=0
+  18:1 SIGMA problem=0
+thetas: Some("(0, abc) (0, 4)")
+omega: None
+  OMEGA(1,1) 8:8 value=0.1 name=None
+  OMEGA(2,2) 8:12 value=0.2 name=None
+sigma: None
+  SIGMA(1,1) 18:8 value=1 name=None
+bodies:
+  Pk at 10:4
+    11:1 CL = reads=[]
+    12:1 Damaged reads=[]
+    13:1 K = reads=["CL", "V"]
+  Error at 15:7
+    16:1 If reads=["DV"]
+      17:3 Y = reads=["F"] conditional
+uses:
+  11:6 THETA(1) Some(1)
+  11:21 ETA(1) Some(1)
+  17:11 EPS(1) Some(1)
+routines: advan=Some(1) trans=Some(2)
+data: data.csv ignore=['#']
+symbols:
+  CL Variable defs=[11] refs=[13]
+  DV Input defs=[2] refs=[16]
+  F Reserved defs=[] refs=[17]
+  ID Input defs=[2] refs=[]
+  K Variable defs=[13] refs=[]
+  TIME Input defs=[2] refs=[]
+  V Unknown defs=[] refs=[13]
+  Y Variable defs=[17] refs=[]
+flow:
+  13:5 CL <- ["11:1"]
+  13:8 V <- []
+  16:5 DV <- []
+  17:7 F <- []

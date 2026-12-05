@@ -60,18 +60,23 @@ jobs:
           if [ "${{ matrix.target }}" = "aarch64-unknown-linux-gnu" ]; then
             export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
           fi
+          # The language server's build reads the commit from git, and falls back to this.
+          export NONMEM_LANGUAGE_SERVER_COMMIT="$(echo "$GITHUB_SHA" | cut -c1-7)"
           cargo build --all --features=cli --release --target ${{ matrix.target }}
 
       - name: Prepare binary for upload
         run: |
           mkdir -p artifacts
           cp target/${{ matrix.target }}/release/pharos artifacts/pharos-${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/nonmem-language-server artifacts/nonmem-language-server-${{ matrix.target }}
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: binary-${{ matrix.target }}
-          path: artifacts/pharos-${{ matrix.target }}
+          path: |
+            artifacts/pharos-${{ matrix.target }}
+            artifacts/nonmem-language-server-${{ matrix.target }}
           if-no-files-found: error
           retention-days: 1
 
@@ -111,8 +116,15 @@ jobs:
           chmod +x pharos_temp_x86_64/pharos
           tar -czf "pharos_${VERSION}_linux_amd64.tar.gz" -C pharos_temp_x86_64 pharos
 
+          # The language server, for x86_64 (amd64)
+          mkdir -p nonmem_language_server_temp_x86_64
+          cp nonmem-language-server-x86_64-unknown-linux-gnu nonmem_language_server_temp_x86_64/nonmem-language-server
+          chmod +x nonmem_language_server_temp_x86_64/nonmem-language-server
+          tar -czf "nonmem-language-server_${VERSION}_linux_amd64.tar.gz" -C nonmem_language_server_temp_x86_64 nonmem-language-server
+
           # Clean up temp directories and raw binaries
           rm -rf pharos_temp_* pharos-*-unknown-linux-gnu
+          rm -rf nonmem_language_server_temp_* nonmem-language-server-*-unknown-linux-gnu
 
           # List final artifacts
           ls -lah
@@ -136,6 +148,7 @@ jobs:
 
             **Available packages:**
             - `pharos_${{ steps.version.outputs.version }}_linux_amd64.tar.gz` - Tarball for x86_64
+            - `nonmem-language-server_${{ steps.version.outputs.version }}_linux_amd64.tar.gz` - The NONMEM language server, for x86_64
 
             **Installation (recommended):**
             ```bash

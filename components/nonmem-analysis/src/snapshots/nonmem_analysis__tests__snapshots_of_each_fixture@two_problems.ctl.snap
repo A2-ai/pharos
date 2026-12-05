@@ -1,0 +1,42 @@
+---
+source: components/nonmem-analysis/src/tests.rs
+expression: "dump(&Analysis::new(&text))"
+input_file: components/nonmem-analysis/test_data/two_problems.ctl
+---
+records:
+  1:1 PROBLEM problem=0
+  2:1 INPUT problem=0
+  3:1 DATA problem=0
+  4:1 THETA problem=0
+  5:1 OMEGA problem=0
+  6:1 PRED problem=0
+  9:1 PROBLEM problem=1
+  10:1 INPUT problem=1
+  11:1 DATA problem=1
+  12:1 THETA problem=1
+  13:1 OMEGA problem=1
+  14:1 PRED problem=1
+thetas: Some("$PROBLEM Second")
+  THETA(1) 4:8 init=1 lower=None upper=None fixed=false name=None
+  THETA(2) 4:10 init=2 lower=None upper=None fixed=false name=None
+omega: Some("$PROBLEM Second")
+  OMEGA(1,1) 5:8 value=0.1 name=None
+sigma: Some("$PROBLEM Second")
+bodies:
+  Pred at 6:6
+    7:1 Y = reads=[]
+  Pred at 14:6
+    15:1 Y = reads=[]
+uses:
+  7:5 THETA(1) Some(1)
+  7:16 THETA(2) Some(2)
+  7:27 ETA(1) Some(1)
+  15:5 THETA(1) Some(1)
+  15:16 ETA(1) Some(1)
+routines: advan=None trans=None
+symbols:
+  DV Input defs=[2] refs=[]
+  ID Input defs=[2] refs=[]
+  Y Variable defs=[7] refs=[]
+  p1 Y Variable defs=[15] refs=[]
+flow:

@@ -1,0 +1,48 @@
+# Rules of NONMEM that the analysis checks, as data.
+
+catalog_version = "1.0.0"
+reference_version = "7.5"
+
+# Attributes a compartment of $MODEL may have, with their abbreviations.
+model_attributes = ["DEFDOSE", "DEFDOS", "DEFOBSERVATION", "DEFOBS", "INITIALOFF", "NOOFF", "NODOSE", "EQUILIBRIUM", "EXCLUDE"]
+model_attributes_cite = { source = "viii", at = "$MODEL, p. 207" }
+
+# Most $TABLE records one problem may have.
+max_tables = 10
+max_tables_cite = { source = "viii", at = "$TABLE, DISCUSSION, p. 259" }
+
+# $TABLE items that need empirical Bayes estimates from an earlier $ESTIMATION.
+conditional_items = ["CPRED", "CRES", "CWRES", "CPREDI", "CRESI", "CWRESI", "ECWRES"]
+conditional_items_cite = { source = "intro", at = "New diagnostic items, CPRED, CRES, CWRES, p. 84" }
+
+# Names that abbreviated code in this record may not use.
+[[forbidden]]
+record = "PK"
+names = ["IDEF", "IREV", "EVTREC", "NVNT", "INDXS", "IRGG", "GG", "NETAS"]
+indexed = ["DADT", "E"]
+parameters = ["EPS"]
+cite = { source = "viii", at = "$PK, forbidden variable names, p. 226" }
+
+# Names that abbreviated code in this record may not use.
+[[forbidden]]
+record = "ERROR"
+names = ["IDEF", "IREV", "EVTREC", "NVNT", "INDXS", "G", "HH"]
+indexed = ["DADT", "E", "P"]
+parameters = []
+cite = { source = "viii", at = "$ERROR, forbidden variable names, p. 165" }
+
+# Names that abbreviated code in this record may not use.
+[[forbidden]]
+record = "DES"
+names = ["IR", "DA", "DP", "DT"]
+indexed = ["E"]
+parameters = ["ETA", "EPS", "ERR"]
+cite = { source = "viii", at = "$DES, forbidden variable names, p. 156" }
+
+# Names that abbreviated code in this record may not use.
+[[forbidden]]
+record = "PRED"
+names = ["DATREC", "INDXS", "G", "H"]
+indexed = []
+parameters = []
+cite = { source = "iv", at = "§IV.C Restrictions for PRED, p. 76" }
