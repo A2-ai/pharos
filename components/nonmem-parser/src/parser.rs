@@ -6,6 +6,7 @@ use crate::lexer;
 use crate::lexer::{SpannedToken, Token};
 use crate::nmtran::NmtranParser;
 use crate::nmtran::lex_nmtran;
+use crate::record_kind::RecordKind;
 
 /// Each data item label consists of letters (A-Z) and numerals (0-9), but it must begin with a letter.
 /// Starting with NONMEM 7.1, the underscore character _ may be used in a data item
@@ -16,48 +17,6 @@ fn is_valid_label(s: &str) -> bool {
         _ => return false,
     }
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-/// `[(canonical name, [aliases])]`
-const RECORDS: &[(&str, &[&str])] = &[
-    ("PROBLEM", &[]),
-    ("INPUT", &["INPT"]),
-    ("DATA", &[]),
-    ("SUBROUTINES", &[]),
-    ("THETA", &["THTA"]),
-    ("OMEGA", &[]),
-    ("SIGMA", &[]),
-    ("ESTIMATION", &["ESTIMATE", "ESTIMATES"]),
-    ("TABLE", &[]),
-    ("SIMULATION", &[]),
-    ("COVARIANCE", &["COVR"]),
-    ("ABBREVIATED", &[]),
-    ("PK", &[]),
-    ("ERROR", &[]),
-    ("DES", &[]),
-    ("PRED", &[]),
-    ("MSFI", &[]),
-];
-
-/// Tries to resolve a name into its canonical version.
-/// Handles aliases and short versions (eg EST instead of ESTIMATE)
-fn resolve_record(name: &str) -> Option<&'static str> {
-    let name = name.trim_start_matches('$').to_ascii_uppercase();
-
-    for &(canonical, aliases) in RECORDS {
-        if name == canonical || aliases.contains(&name.as_str()) {
-            return Some(canonical);
-        }
-    }
-
-    if name.len() >= 3 {
-        let mut hits = RECORDS.iter().filter(|(c, _)| c.starts_with(name.as_str()));
-        if let (Some(&(canonical, _)), None) = (hits.next(), hits.next()) {
-            return Some(canonical);
-        }
-    }
-
-    None
 }
 
 #[derive(Debug)]
@@ -86,37 +45,7 @@ impl Parser {
 
             match self.peek() {
                 Some(t) if t.token == Token::ControlRecord => {
-                    let record_name = t.text.to_uppercase();
-
-                    let node = match resolve_record(&record_name) {
-                        Some("PROBLEM") => self.parse_problem()?,
-                        Some("INPUT") => self.parse_input()?,
-                        Some("DATA") => self.parse_data()?,
-                        Some("SUBROUTINES") => self.parse_subroutines()?,
-                        Some("THETA") => self.parse_theta()?,
-                        Some("OMEGA") => self.parse_omega()?,
-                        Some("SIGMA") => self.parse_sigma()?,
-                        Some("ESTIMATION") => self.parse_estimation()?,
-                        Some("TABLE") => self.parse_table()?,
-                        Some("SIMULATION") => self.parse_simulation()?,
-                        Some("COVARIANCE") => self.parse_covariance()?,
-                        Some("ABBREVIATED") => self.parse_abbreviated()?,
-                        Some("PK") => self.parse_code_block(NodeKind::Pk)?,
-                        Some("ERROR") => self.parse_code_block(NodeKind::ErrorBlock)?,
-                        Some("DES") => self.parse_code_block(NodeKind::Des)?,
-                        Some("PRED") => self.parse_code_block(NodeKind::Pred)?,
-                        Some("MSFI") => self.parse_msfi()?,
-                        // Unrecognized or ambiguous: pass through unparsed (still round-trips),
-                        // but surface it — it will not be lowered into the model.
-                        _ => {
-                            log::warn!(
-                                "control record '{record_name}' not recognized; passing it \
-                                 through unparsed — it will not be lowered into the model"
-                            );
-                            self.parse_unknown_record()
-                        }
-                    };
-
+                    let node = self.parse_record()?;
                     root.children.push(CstChild::Node(node));
                 }
                 None => break,
@@ -133,6 +62,40 @@ impl Parser {
         }
 
         Ok((root, self.tokens, self.source))
+    }
+
+    /// Parse one control record. The current token is its header.
+    fn parse_record(&mut self) -> Result<CstNode, Diagnostic> {
+        let name = &self.tokens[self.idx].text;
+        let Some(kind) = RecordKind::resolve(name) else {
+            // Unrecognized or ambiguous: pass through unparsed (still round-trips),
+            // but surface it — it will not be lowered into the model.
+            log::warn!(
+                "control record '{}' not recognized; passing it \
+                 through unparsed — it will not be lowered into the model",
+                name.to_uppercase()
+            );
+            return Ok(self.parse_unknown_record());
+        };
+        match kind {
+            RecordKind::Problem => self.parse_problem(),
+            RecordKind::Input => self.parse_input(),
+            RecordKind::Data => self.parse_data(),
+            RecordKind::Subroutines => self.parse_subroutines(),
+            RecordKind::Theta => self.parse_theta(),
+            RecordKind::Omega => self.parse_omega(),
+            RecordKind::Sigma => self.parse_sigma(),
+            RecordKind::Estimation => self.parse_estimation(),
+            RecordKind::Table => self.parse_table(),
+            RecordKind::Simulation => self.parse_simulation(),
+            RecordKind::Covariance => self.parse_covariance(),
+            RecordKind::Abbreviated => self.parse_abbreviated(),
+            RecordKind::Pk => self.parse_code_block(NodeKind::Pk),
+            RecordKind::Error => self.parse_code_block(NodeKind::ErrorBlock),
+            RecordKind::Des => self.parse_code_block(NodeKind::Des),
+            RecordKind::Pred => self.parse_code_block(NodeKind::Pred),
+            RecordKind::Msfi => self.parse_msfi(),
+        }
     }
 
     /// Swallow an unrecognized `$RECORD` and its tokens into an [`NodeKind::UnknownRecord`]
@@ -1444,29 +1407,30 @@ mod tests {
     fn record_abbreviations_resolve() {
         // Legal NM-TRAN abbreviations (>=3 chars) and the curated non-prefix aliases all
         // resolve to the canonical record instead of silently becoming an UnknownRecord.
+        use RecordKind::*;
         let known = [
-            ("$EST", "ESTIMATION"),
-            ("$ESTIM", "ESTIMATION"),
-            ("$ESTIMATE", "ESTIMATION"),
-            ("$ESTIMATES", "ESTIMATION"),
-            ("$ESTIMATION", "ESTIMATION"),
-            ("$COVR", "COVARIANCE"),
-            ("$TAB", "TABLE"),
-            ("$THE", "THETA"),
-            ("$THTA", "THETA"),
-            ("$OME", "OMEGA"),
-            ("$SIG", "SIGMA"),
-            ("$SIM", "SIMULATION"),
-            ("$PK", "PK"),
-            ("$INPT", "INPUT"),
-            ("$sub", "SUBROUTINES"),
+            ("$EST", Estimation),
+            ("$ESTIM", Estimation),
+            ("$ESTIMATE", Estimation),
+            ("$ESTIMATES", Estimation),
+            ("$ESTIMATION", Estimation),
+            ("$COVR", Covariance),
+            ("$TAB", Table),
+            ("$THE", Theta),
+            ("$THTA", Theta),
+            ("$OME", Omega),
+            ("$SIG", Sigma),
+            ("$SIM", Simulation),
+            ("$PK", Pk),
+            ("$INPT", Input),
+            ("$sub", Subroutines),
         ];
-        for (input, canonical) in known {
-            assert_eq!(resolve_record(input), Some(canonical), "resolving {input}");
+        for (input, kind) in known {
+            assert_eq!(RecordKind::resolve(input), Some(kind), "resolving {input}");
         }
 
-        for input in ["$THETAP", "$OMEGAP", "$SIGMAP", "$FOOBAR", "$XY"] {
-            assert_eq!(resolve_record(input), None, "resolving {input}");
+        for input in ["$THETAP", "$OMEGAP", "$SIGMAP", "$FOOBAR", "$XY", "$"] {
+            assert_eq!(RecordKind::resolve(input), None, "resolving {input}");
         }
     }
 
