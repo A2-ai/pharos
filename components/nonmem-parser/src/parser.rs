@@ -66,7 +66,14 @@ impl Parser {
 
     /// Parse one control record. The current token is its header.
     fn parse_record(&mut self) -> Result<CstNode, Diagnostic> {
-        let name = &self.tokens[self.idx].text;
+        let header = &self.tokens[self.idx];
+        let name = &header.text;
+        if name == "$" {
+            return Err(Diagnostic::parse(
+                ParseErrorKind::Message("expected a record name after '$'".into()),
+                header.span.clone(),
+            ));
+        }
         let Some(kind) = RecordKind::resolve(name) else {
             // Unrecognized or ambiguous: pass through unparsed (still round-trips),
             // but surface it — it will not be lowered into the model.
@@ -1556,6 +1563,24 @@ mod tests {
         let names: Vec<_> = block.iter().map(|p| p.1.as_deref()).collect();
         assert_eq!(values, [0.1, 0.01, 0.2]);
         assert_eq!(names, [Some("CL"), None, Some("V")]);
+    }
+
+    #[test]
+    fn a_lone_dollar_starts_a_record_without_a_name() {
+        // The lines after the `$` no longer become part of $PK.
+        for (input, line) in [
+            ("$PROBLEM x\n$PK\nCL=THETA(1)\n$\nY=F\n$THETA 1\n", 4),
+            ("$PROBLEM x\n$THETA 1\n  $\n", 3),
+            ("$\n$PROBLEM x\n", 1),
+        ] {
+            let err = Parser::new(input).parse().unwrap_err();
+            assert_eq!(err.to_string(), "expected a record name after '$'");
+            assert_eq!(&input[err.span.clone()], "$");
+            assert_eq!(input[..err.span.start].matches('\n').count() + 1, line);
+        }
+        // A `$` inside a line is unchanged.
+        let input = "$PROBLEM cost in $\n$DATA x.csv IGNORE=$\n$THETA 1\n";
+        assert!(Parser::new(input).parse().is_ok());
     }
 
     #[test]

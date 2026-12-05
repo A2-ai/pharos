@@ -88,9 +88,20 @@ pub struct SpannedToken {
 
 pub fn lex(input: &str) -> Vec<SpannedToken> {
     let mut tokens = Vec::new();
+    let mut at_line_start = true;
     for (result, span) in Token::lexer(input).spanned() {
         let text = input[span.clone()].to_string();
-        let token = result.unwrap_or(Token::Unknown);
+        let mut token = result.unwrap_or(Token::Unknown);
+        // A `$` alone at the start of a line is a record header whose name is
+        // missing. Elsewhere (`IGNORE=$`, a problem title) it stays a symbol.
+        if at_line_start && token == Token::Symbol && text == "$" {
+            token = Token::ControlRecord;
+        }
+        at_line_start = match token {
+            Token::Newline => true,
+            Token::Whitespace => at_line_start,
+            _ => false,
+        };
         tokens.push(SpannedToken { token, span, text });
     }
     tokens
@@ -167,6 +178,24 @@ mod tests {
             assert!(tokens.iter().all(|t| t.token != Token::QuotedString));
             assert!(tokens.iter().any(|t| t.token == Token::ControlRecord));
         }
+    }
+
+    #[test]
+    fn a_lone_dollar_at_the_start_of_a_line_is_a_record_header() {
+        let headers = |input: &str| -> Vec<String> {
+            lex(input)
+                .into_iter()
+                .filter(|t| t.token == Token::ControlRecord)
+                .map(|t| t.text)
+                .collect()
+        };
+        assert_eq!(headers("$PK\nCL=1\n$\nY=F\n"), ["$PK", "$"]);
+        assert_eq!(headers("$PK\n  $  \n"), ["$PK", "$"]);
+        assert_eq!(headers("$\n"), ["$"]);
+        // Not at the start of a line, or not alone.
+        assert_eq!(headers("$DATA x.csv IGNORE=$\n"), ["$DATA"]);
+        assert_eq!(headers("$PK\nX = $\n"), ["$PK"]);
+        assert_eq!(headers("$PK\n$$\n"), ["$PK"]);
     }
 
     #[test]
