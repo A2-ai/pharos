@@ -421,12 +421,24 @@ impl Parser {
                                                     self.eof_span(),
                                                 ));
                                             }
+                                            Some(Token::ControlRecord) => {
+                                                // The list was never closed: it ends where the next record starts.
+                                                return Err(Diagnostic::parse(
+                                                    ParseErrorKind::UnexpectedToken {
+                                                        expected: vec![Token::RightParen],
+                                                        found: Token::ControlRecord,
+                                                    },
+                                                    self.tokens[self.idx].span.clone(),
+                                                ));
+                                            }
                                             _ => {
                                                 // we will actually parse it later when lowering
                                                 let mut filter = CstNode::new(NodeKind::Filter);
                                                 while let Some(tok) = self.peek() {
                                                     match tok.token {
-                                                        Token::Comma | Token::RightParen => break,
+                                                        Token::Comma
+                                                        | Token::RightParen
+                                                        | Token::ControlRecord => break,
                                                         _ => self.eat(&mut filter),
                                                     }
                                                 }
@@ -1572,6 +1584,19 @@ mod tests {
         }
         // A `$` inside a line is unchanged.
         let input = "$PROBLEM cost in $\n$DATA x.csv IGNORE=$\n$THETA 1\n";
+        assert!(Parser::new(input).parse().is_ok());
+    }
+
+    #[test]
+    fn an_unclosed_filter_list_ends_at_the_next_record() {
+        // Before, the list ran on to the first `)` anywhere later in the file, here the
+        // one in THETA(1), and the records between became filter text.
+        let input = "$PROBLEM x\n$DATA x.csv IGNORE=(ID.EQ.1\n$THETA 1\n$PK\nCL=THETA(1)\n";
+        let err = Parser::new(input).parse().unwrap_err();
+        assert_eq!(err.code(), "syntax/unexpected-token");
+        assert_eq!(&input[err.span.clone()], "$THETA");
+        // A list may still continue onto the next line.
+        let input = "$PROBLEM x\n$DATA x.csv IGNORE=(ID.EQ.1,\n  ID.EQ.2)\n$THETA 1\n";
         assert!(Parser::new(input).parse().is_ok());
     }
 
