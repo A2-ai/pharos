@@ -1372,7 +1372,8 @@ impl Parser {
                             self.expect(Token::Equals, &mut param)?;
                             self.collect_trivia(&mut param);
 
-                            // Must have at least one numeric value after =
+                            // A label names exactly one value. The values after it,
+                            // such as the rest of a BLOCK row, are parameters of their own.
                             let next =
                                 self.peek_or_eof(&[Token::Int, Token::Float, Token::Infinity])?;
                             if !matches!(next.token, Token::Int | Token::Float | Token::Infinity) {
@@ -1384,13 +1385,7 @@ impl Parser {
                                     next.span.clone(),
                                 ));
                             }
-
-                            // Consume all numbers (block rows can have multiple)
-                            while matches!(self.peek_non_trivia(), Some(t) if matches!(t.token, Token::Int | Token::Float | Token::Infinity))
-                            {
-                                self.collect_trivia(&mut param);
-                                self.eat(&mut param);
-                            }
+                            self.eat(&mut param);
 
                             // Attach inline flags on the same line
                             self.maybe_parse_omega_sigma_flags(&mut param);
@@ -1563,6 +1558,40 @@ mod tests {
         let input = "$PROBLEM x\n$DATA \"my data.csv\" IGNORE=@\n$THETA 1\n";
         let model = crate::Model::inner_parse(input).unwrap();
         assert_eq!(model.data.path, "my data.csv");
+    }
+
+    fn omega_params(input: &str) -> Vec<(f64, Option<String>, Option<String>)> {
+        let model = crate::Model::inner_parse(input).unwrap();
+        model
+            .omega_blocks
+            .iter()
+            .flat_map(|b| &b.parameters)
+            .map(|p| (p.value, p.name.clone(), p.comment.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn a_label_names_one_value() {
+        let cl = || Some("CL".to_string());
+        // Every value after a label is kept, and only the first one is named.
+        assert_eq!(
+            omega_params("$PROBLEM x\n$OMEGA CL=0.1 0.2\n"),
+            [(0.1, cl(), None), (0.2, None, None)]
+        );
+        // A comment belongs to the values on its own line.
+        assert_eq!(
+            omega_params("$PROBLEM x\n$OMEGA CL=0.1 ; c1\n 0.2 ; c2\n"),
+            [
+                (0.1, cl(), Some("c1".to_string())),
+                (0.2, None, Some("c2".to_string()))
+            ]
+        );
+        // In a BLOCK, labels name the diagonal and the other values stay in order.
+        let block = omega_params("$PROBLEM x\n$OMEGA BLOCK(2)\nCL=0.1 ; c1\n0.01 V=0.2 ; c2\n");
+        let values: Vec<_> = block.iter().map(|p| p.0).collect();
+        let names: Vec<_> = block.iter().map(|p| p.1.as_deref()).collect();
+        assert_eq!(values, [0.1, 0.01, 0.2]);
+        assert_eq!(names, [Some("CL"), None, Some("V")]);
     }
 
     #[test]
