@@ -1522,6 +1522,19 @@ mod tests {
     }
 
     #[test]
+    fn abbreviated_code_reals_can_end_in_a_decimal_point() {
+        use crate::ast::{NmtranExpr, NmtranStatement};
+        let input = "$PROBLEM x\n$PK\nX=1.\nY=(0.)\nIF (X.GT.1.) Z=2.D0\n$THETA 1\n";
+        let model = crate::Model::inner_parse(input).unwrap();
+        let statements = &model.pk.unwrap().statements;
+        let NmtranStatement::Assignment { expr, .. } = &statements[0] else {
+            panic!("expected an assignment, got {:?}", statements[0]);
+        };
+        assert_eq!(*expr, NmtranExpr::Number(1.0));
+        assert_eq!(statements.len(), 3);
+    }
+
+    #[test]
     fn can_parse_mod_files() {
         glob!("../test_data/", "*.mod", |path| {
             let input = fs_err::read_to_string(path).unwrap();
