@@ -11,16 +11,28 @@
 //! text too.
 
 pub mod data;
+pub mod flow;
 pub mod line_index;
 pub mod model;
+pub mod symbols;
 
 use std::sync::Arc;
 
 use nonmem_parser::syntax::{self, Lowered, Parse};
 
 pub use data::{DataFacts, DataPlan, DataStatus};
+pub use flow::Flow;
 pub use line_index::{Encoding, LineCol, LineIndex};
 pub use model::Model;
+pub use symbols::Symbols;
+
+/// A replacement of `range` by `new_text`. A line break in `new_text` is an LF; a client
+/// writes it as [`Analysis::line_ending`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextEdit {
+    pub range: std::ops::Range<usize>,
+    pub new_text: String,
+}
 
 /// How the original text breaks lines. Edits that insert line breaks use it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +71,8 @@ struct Core {
     parse: Parse,
     lowered: Lowered,
     model: Model,
+    symbols: Symbols,
+    flow: Flow,
     index: LineIndex,
     line_ending: LineEnding,
     data_plan: Option<DataPlan>,
@@ -69,6 +83,8 @@ impl Analysis {
         let parse = syntax::parse(text);
         let lowered = parse.lower();
         let model = Model::new(&parse, &lowered);
+        let symbols = Symbols::new(&model, &lowered, parse.text());
+        let flow = Flow::new(&model);
         let index = LineIndex::new(parse.text());
         // Each problem has its own data and columns. With more than one, which data file
         // goes with which `$INPUT` is not checked.
@@ -81,6 +97,8 @@ impl Analysis {
                 parse,
                 lowered,
                 model,
+                symbols,
+                flow,
                 index,
                 data_plan,
             }),
@@ -114,6 +132,14 @@ impl Analysis {
 
     pub fn model(&self) -> &Model {
         &self.core.model
+    }
+
+    pub fn symbols(&self) -> &Symbols {
+        &self.core.symbols
+    }
+
+    pub fn flow(&self) -> &Flow {
+        &self.core.flow
     }
 
     pub fn line_index(&self) -> &LineIndex {

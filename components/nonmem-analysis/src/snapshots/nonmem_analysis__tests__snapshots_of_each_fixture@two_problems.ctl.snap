@@ -34,3 +34,9 @@ uses:
   15:5 THETA(1) Some(1)
   15:16 ETA(1) Some(1)
 routines: advan=None trans=None
+symbols:
+  DV Input defs=[2] refs=[]
+  ID Input defs=[2] refs=[]
+  Y Variable defs=[7] refs=[]
+  p1 Y Variable defs=[15] refs=[]
+flow:

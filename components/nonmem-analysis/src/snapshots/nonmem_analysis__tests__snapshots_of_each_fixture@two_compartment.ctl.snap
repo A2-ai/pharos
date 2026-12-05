@@ -61,3 +61,32 @@ uses:
 table: ["ID", "TIME", "IPRED", "CWRES"] ["NOPRINT", "ONEHEADER", "FILE"] file=Some("sdtab1")
 routines: advan=Some(4) trans=Some(4)
 data: ../data/pk.csv ignore=['@']
+symbols:
+  AMT Input defs=[2] refs=[]
+  CL Variable defs=[8] refs=[]
+  CWRES TableItem defs=[] refs=[38]
+  DV Input defs=[2] refs=[]
+  EVID Input defs=[2] refs=[]
+  F Reserved defs=[] refs=[16]
+  ID Input defs=[2] refs=[38]
+  IPRED Variable defs=[16] refs=[17, 19, 38]
+  KA Variable defs=[12] refs=[]
+  MDV Input defs=[2] refs=[]
+  Q Variable defs=[10] refs=[]
+  S2 Variable defs=[13] refs=[]
+  TIME Input defs=[2] refs=[38]
+  TVCL Variable defs=[7] refs=[8]
+  V2 Variable defs=[9] refs=[13]
+  V3 Variable defs=[11] refs=[]
+  W Variable defs=[17, 18] refs=[18, 19]
+  WT Input defs=[2] refs=[7]
+  Y Variable defs=[19] refs=[]
+flow:
+  7:20 WT <- [] or unassigned
+  8:8 TVCL <- ["7:1"]
+  13:8 V2 <- ["9:1"]
+  16:9 F <- [] or unassigned
+  17:34 IPRED <- ["16:1"]
+  18:5 W <- ["17:1"]
+  19:5 IPRED <- ["16:1"]
+  19:13 W <- ["17:1", "18:13"]

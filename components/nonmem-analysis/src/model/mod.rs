@@ -5,6 +5,8 @@ pub mod facts;
 pub mod params;
 pub mod records;
 
+use std::ops::Range;
+
 use nonmem_parser::syntax::{Lowered, Parse};
 
 pub use body::{Body, Call, Name, Statement, StatementKind};
@@ -63,6 +65,34 @@ impl Model {
             .iter()
             .enumerate()
             .find(|(_, b)| b.record == record)
+    }
+
+    /// The text the analysis does not read for names: lines kept as written, lines it
+    /// could not read, `CALL` statements, `$ABBREVIATED`, damaged records, and records of
+    /// abbreviated code that are not read as code, such as `$MIX` and `$INFN`. A name
+    /// written there may be assigned or used there, and those uses are not known.
+    pub fn unread(&self) -> Vec<Range<usize>> {
+        let mut out: Vec<Range<usize>> = self
+            .bodies
+            .iter()
+            .flat_map(|b| &b.statements)
+            .filter(|s| {
+                matches!(
+                    s.kind,
+                    StatementKind::Verbatim | StatementKind::Damaged | StatementKind::Call
+                )
+            })
+            .map(|s| s.span.clone())
+            .collect();
+        for (i, r) in self.records.iter().enumerate() {
+            let code = r.catalog.is_some_and(|c| c.abbreviated_code);
+            let abbr = r.canonical_name() == Some("ABBREVIATED");
+            if (code && self.body_of(i).is_none()) || abbr || r.damaged {
+                out.push(r.span.clone());
+            }
+        }
+        out.sort_by_key(|r| (r.start, r.end));
+        out
     }
 
     /// The `ADVAN` and `TRANS` that a problem's `$SUBROUTINES` choose.
