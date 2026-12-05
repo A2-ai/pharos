@@ -1534,6 +1534,37 @@ mod tests {
         assert_eq!(statements.len(), 3);
     }
 
+    fn record_kinds(input: &str) -> Vec<NodeKind> {
+        let (cst, _, _) = Parser::new(input).parse().unwrap();
+        cst.children
+            .iter()
+            .filter_map(|c| match c {
+                CstChild::Node(n) => Some(n.kind),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_unmatched_quote_does_not_hide_later_records() {
+        // A verbatim FORTRAN line in $PK with an apostrophe and no closing quote.
+        let input = "$PROBLEM x\n$PK\n\" WRITE(*,*) 'it\nCL=THETA(1)\n$ERROR\nY=F\n$THETA 1\n";
+        assert_eq!(
+            record_kinds(input),
+            [
+                NodeKind::Problem,
+                NodeKind::Pk,
+                NodeKind::ErrorBlock,
+                NodeKind::Theta
+            ]
+        );
+
+        // Quoted values on one line still lower without their quotes.
+        let input = "$PROBLEM x\n$DATA \"my data.csv\" IGNORE=@\n$THETA 1\n";
+        let model = crate::Model::inner_parse(input).unwrap();
+        assert_eq!(model.data.path, "my data.csv");
+    }
+
     #[test]
     fn can_parse_mod_files() {
         glob!("../test_data/", "*.mod", |path| {

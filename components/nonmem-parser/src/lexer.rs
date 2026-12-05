@@ -7,8 +7,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Logos, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Token {
     // ATOMS -----
-    #[regex(r#""[^"]*""#)]
-    #[regex(r"'[^']*'")]
+    // A quoted string ends on its own line. An unmatched quote, as in a verbatim
+    // FORTRAN line of abbreviated code, is then an ordinary character and cannot
+    // swallow the records after it.
+    #[regex(r#""[^"\n]*""#)]
+    #[regex(r"'[^'\n]*'")]
     QuotedString,
 
     #[token("(")]
@@ -146,6 +149,24 @@ mod tests {
                 Token::Int,
             ]
         );
+    }
+
+    #[test]
+    fn a_quoted_string_ends_at_the_end_of_its_line() {
+        let tokens = lex("$DATA \"my data.csv\" 'a b'");
+        let quoted: Vec<_> = tokens
+            .iter()
+            .filter(|t| t.token == Token::QuotedString)
+            .map(|t| t.text.as_str())
+            .collect();
+        assert_eq!(quoted, ["\"my data.csv\"", "'a b'"]);
+
+        for input in ["\" WRITE(*,*) 'it\n$ERROR\n", "'abc\n\"\n$THETA 1"] {
+            round_trips(input);
+            let tokens = lex(input);
+            assert!(tokens.iter().all(|t| t.token != Token::QuotedString));
+            assert!(tokens.iter().any(|t| t.token == Token::ControlRecord));
+        }
     }
 
     #[test]
