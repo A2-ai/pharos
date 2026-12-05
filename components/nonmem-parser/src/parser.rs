@@ -31,7 +31,6 @@ pub(crate) enum Mode {
 }
 
 /// The result of parsing in [`Mode::Recover`].
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct Recovered {
     pub(crate) root: CstNode,
     pub(crate) tokens: Vec<SpannedToken>,
@@ -80,7 +79,6 @@ impl Parser {
     }
 
     /// Parse the whole text, recovering from every error. Never fails.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn parse_recovering(input: &str) -> Recovered {
         let mut parser = Self::with_mode(input, Mode::Recover);
         let root = parser

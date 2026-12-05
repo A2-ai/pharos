@@ -1,9 +1,12 @@
-/// The control records the parser understands.
+/// The control records the parser reads.
 ///
 /// A record header is written as `$` plus a name. NM-TRAN accepts the full name, a few
-/// historical aliases, and any unambiguous prefix of at least three letters.
+/// historical aliases, and any unambiguous prefix of at least three letters. NONMEM has
+/// more records than these (`$MODEL`, `$SIZES`, `$PRIOR` and others); the parser keeps
+/// those as written without reading them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum RecordKind {
+#[non_exhaustive]
+pub enum RecordKind {
     Problem,
     Input,
     Data,
@@ -24,7 +27,8 @@ pub(crate) enum RecordKind {
 }
 
 impl RecordKind {
-    pub(crate) const ALL: &'static [RecordKind] = &[
+    /// Every kind, in a fixed order.
+    pub const ALL: &'static [RecordKind] = &[
         RecordKind::Problem,
         RecordKind::Input,
         RecordKind::Data,
@@ -45,7 +49,7 @@ impl RecordKind {
     ];
 
     /// The full name, without the `$`.
-    pub(crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             RecordKind::Problem => "PROBLEM",
             RecordKind::Input => "INPUT",
@@ -80,7 +84,7 @@ impl RecordKind {
 
     /// Resolve a record name as written (with or without the `$`, any case) to its kind.
     /// Returns `None` for unknown and ambiguous names.
-    pub(crate) fn resolve(name: &str) -> Option<RecordKind> {
+    pub fn resolve(name: &str) -> Option<RecordKind> {
         let name = name.trim_start_matches('$').to_ascii_uppercase();
 
         if let Some(&kind) = Self::ALL
