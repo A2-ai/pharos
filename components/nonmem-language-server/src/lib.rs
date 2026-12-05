@@ -12,6 +12,7 @@ pub mod fs;
 mod handlers;
 mod main_loop;
 mod state;
+mod watch;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +21,7 @@ use anyhow::Context;
 use lsp_server::{Connection, Message, Response};
 use lsp_types::{InitializeParams, InitializeResult};
 
-pub use fs::{FileSystem, RealFileSystem};
+pub use fs::{FileSystem, Read, RealFileSystem, Stamp};
 
 /// The server's name, as `initialize` reports it.
 pub const NAME: &str = env!("CARGO_PKG_NAME");
@@ -89,7 +90,9 @@ pub fn run(
             .map_or("an unnamed client", |c| c.name.as_str()),
         negotiated.encoding
     );
-    main_loop::Server::new(connection, fs, options, negotiated).run()
+    let settings =
+        state::Settings::from_initialization_options(params.initialization_options.as_ref());
+    main_loop::Server::new(connection, fs, options, negotiated, settings)?.run()
 }
 
 #[cfg(test)]

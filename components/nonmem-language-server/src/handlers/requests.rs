@@ -475,17 +475,25 @@ pub(super) fn document_link(
     p: lsp::DocumentLinkParams,
 ) -> Result<Option<Vec<lsp::DocumentLink>>, Error> {
     let uri = &p.text_document.uri;
-    let (_, a) = cx.document(uri)?;
+    let (doc, a) = cx.document(uri)?;
     // Paths are relative to the document's directory, so a document that is not a file
     // has no links.
     let Some(document) = convert::file_path(uri) else {
         return Ok(Some(Vec::new()));
     };
+    let data_path = a.data_plan().map(|p| p.path.as_str());
     let index = a.line_index();
     let links = links::links(a)
         .into_iter()
         .filter_map(|link| {
-            let target = crate::fs::resolve(&document, &link.path)?;
+            // The data file's link goes where the file system takes its path, which the
+            // worker found out when the path climbs out of a linked directory.
+            let located = doc
+                .data_file
+                .as_ref()
+                .filter(|_| data_path == Some(link.path.as_str()))
+                .and_then(|f| f.located.clone());
+            let target = located.or_else(|| crate::fs::resolve(&document, &link.path))?;
             Some(lsp::DocumentLink {
                 range: convert::range(index, cx.state.encoding, link.range),
                 target: Some(convert::file_uri(&target)?),

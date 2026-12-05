@@ -1,8 +1,11 @@
 //! Notification handlers: they change the documents and publish.
 
 use lsp_types as lsp;
+use lsp_types::Uri;
 
-use crate::main_loop::Server;
+use crate::convert;
+use crate::fs::lexical;
+use crate::main_loop::{DataReason, Server};
 use crate::state::{Document, MAX_DOCUMENTS, MAX_TEXT_BYTES, OutOfSync, SyncProblem};
 
 pub(crate) fn did_open(server: &mut Server, p: lsp::DidOpenTextDocumentParams) {
@@ -22,17 +25,10 @@ pub(crate) fn did_open(server: &mut Server, p: lsp::DidOpenTextDocumentParams) {
         return;
     }
     let open_generation = server.state.next_open_generation();
-    server.state.documents.insert(
-        doc.uri.clone(),
-        Document {
-            open_generation,
-            version: doc.version,
-            seen: doc.version,
-            out_of_sync: None,
-            analysis: None,
-            failure: None,
-        },
-    );
+    server
+        .state
+        .documents
+        .insert(doc.uri.clone(), Document::new(open_generation, doc.version));
     server.take_text(&doc.uri, doc.version, &doc.text);
 }
 
@@ -70,5 +66,35 @@ pub(crate) fn did_change(server: &mut Server, mut p: lsp::DidChangeTextDocumentP
 pub(crate) fn did_close(server: &mut Server, p: lsp::DidCloseTextDocumentParams) {
     let uri = p.text_document.uri;
     server.state.documents.remove(&uri);
+    server.forget(&uri);
     server.send_diagnostics(uri, Vec::new(), None);
+}
+
+/// A save is a moment the data file may have been written too, so it is read again.
+pub(crate) fn did_save(server: &mut Server, p: lsp::DidSaveTextDocumentParams) {
+    server.read_data_again(&[p.text_document.uri], DataReason::Saved);
+}
+
+/// Read again the data files of the documents an event names. Events for other paths
+/// are ignored.
+pub(crate) fn did_change_watched_files(server: &mut Server, p: lsp::DidChangeWatchedFilesParams) {
+    let changed: Vec<_> = p
+        .changes
+        .iter()
+        .filter_map(|event| convert::file_path(&event.uri))
+        .map(|path| lexical(&path))
+        .collect();
+    let mut uris: Vec<Uri> = server
+        .state
+        .documents
+        .iter()
+        .filter(|(_, doc)| {
+            doc.data_file
+                .as_ref()
+                .is_some_and(|file| file.watched().any(|w| changed.contains(&w)))
+        })
+        .map(|(uri, _)| uri.clone())
+        .collect();
+    uris.sort();
+    server.read_data_again(&uris, DataReason::Watched);
 }

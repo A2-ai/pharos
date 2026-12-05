@@ -1,16 +1,39 @@
 //! The open documents and what the server knows about the client.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::time::Duration;
 
 use lsp_types::Uri;
 use nonmem_analysis::{Analysis, Encoding};
+use serde_json::Value;
 
 use crate::caps::ClientShape;
+use crate::fs::lexical;
 
 /// The largest text the server analyses, in bytes.
 pub(crate) const MAX_TEXT_BYTES: usize = 16 * 1024 * 1024;
 /// The most documents the server keeps open at once.
 pub(crate) const MAX_DOCUMENTS: usize = 64;
+
+/// Settings a client gives in `initializationOptions.nonmem`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Settings {
+    /// How often data files are checked for changes. Zero turns the checks off.
+    pub data_poll: Duration,
+}
+
+impl Settings {
+    pub fn from_initialization_options(options: Option<&Value>) -> Settings {
+        let poll = options
+            .and_then(|o| o.pointer("/nonmem/dataPollIntervalMs"))
+            .and_then(Value::as_u64)
+            .unwrap_or(2000);
+        Settings {
+            data_poll: Duration::from_millis(poll),
+        }
+    }
+}
 
 /// Why the server's copy of a document no longer matches the client's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +114,43 @@ pub(crate) struct Document {
     pub analysis: Option<Analysis>,
     /// The failure to report for this revision, if any.
     pub failure: Option<Failure>,
+    /// The generation of the last data read asked for.
+    pub data_generation: u64,
+    /// The data file the document's `$DATA` names, if it is read.
+    pub data_file: Option<DataFile>,
+}
+
+impl Document {
+    /// A document just opened, before its text is analysed.
+    pub fn new(open_generation: u64, version: i32) -> Document {
+        Document {
+            open_generation,
+            version,
+            seen: version,
+            out_of_sync: None,
+            analysis: None,
+            failure: None,
+            data_generation: 0,
+            data_file: None,
+        }
+    }
+}
+
+/// Where a document's data file is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DataFile {
+    /// The path as written, joined to the document's directory.
+    pub target: PathBuf,
+    /// Where the file system takes it, when the path has `..` and that is not where its
+    /// text says.
+    pub located: Option<PathBuf>,
+}
+
+impl DataFile {
+    /// The paths at which a change to the file may be reported.
+    pub fn watched(&self) -> impl Iterator<Item = PathBuf> + '_ {
+        std::iter::once(lexical(&self.target)).chain(self.located.clone())
+    }
 }
 
 /// Everything the server keeps between messages.
@@ -98,7 +158,10 @@ pub(crate) struct State {
     pub documents: HashMap<Uri, Document>,
     pub encoding: Encoding,
     pub client: ClientShape,
+    /// The client has sent `initialized`, so the server may send it requests.
+    pub initialized: bool,
     next_open_generation: u64,
+    next_data_generation: u64,
 }
 
 impl State {
@@ -107,7 +170,9 @@ impl State {
             documents: HashMap::new(),
             encoding,
             client,
+            initialized: false,
             next_open_generation: 0,
+            next_data_generation: 0,
         }
     }
 
@@ -115,5 +180,20 @@ impl State {
     pub fn next_open_generation(&mut self) -> u64 {
         self.next_open_generation += 1;
         self.next_open_generation
+    }
+
+    /// A new data-request generation.
+    pub fn next_data_generation(&mut self) -> u64 {
+        self.next_data_generation += 1;
+        self.next_data_generation
+    }
+
+    /// Every path at which a change to an open document's data file may be reported.
+    pub fn watched_paths(&self) -> BTreeSet<PathBuf> {
+        self.documents
+            .values()
+            .filter_map(|d| d.data_file.as_ref())
+            .flat_map(DataFile::watched)
+            .collect()
     }
 }

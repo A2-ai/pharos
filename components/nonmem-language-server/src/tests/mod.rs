@@ -1,5 +1,7 @@
 //! Protocol tests: a client drives the whole server through an in-memory connection.
 
+mod data;
+mod fake;
 mod lifecycle;
 mod positions;
 
@@ -49,6 +51,18 @@ impl Client {
         fs: Arc<dyn FileSystem>,
         options: Options,
     ) -> Client {
+        let mut client = Client::begin(capabilities, initialization_options, fs, options);
+        client.notify("initialized", json!({}));
+        client
+    }
+
+    /// A client that has had its answer to `initialize` and not yet sent `initialized`.
+    pub fn begin(
+        capabilities: Value,
+        initialization_options: Value,
+        fs: Arc<dyn FileSystem>,
+        options: Options,
+    ) -> Client {
         let (server_side, connection) = Connection::memory();
         let server = std::thread::spawn(move || crate::run(server_side, fs, options));
         let mut client = Client {
@@ -65,7 +79,6 @@ impl Client {
         client.initialized = client
             .request("initialize", params)
             .expect("initialize succeeds");
-        client.notify("initialized", json!({}));
         client
     }
 
@@ -152,6 +165,18 @@ impl Client {
         messages
             .iter()
             .filter_map(|m| publication_for(m, uri))
+            .collect()
+    }
+
+    /// The requests the server sent the client, by the time it read the messages sent so far.
+    pub fn server_requests(&mut self) -> Vec<Request> {
+        let messages = self.settle();
+        messages
+            .into_iter()
+            .filter_map(|m| match m {
+                Message::Request(r) => Some(r),
+                _ => None,
+            })
             .collect()
     }
 
