@@ -9,6 +9,10 @@ mod model;
 mod nmtran;
 mod parser;
 mod record_kind;
+#[cfg(test)]
+mod strict_baseline;
+#[cfg(test)]
+mod test_support;
 mod types;
 
 pub use ast::{
