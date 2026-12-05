@@ -57,17 +57,266 @@ impl fmt::Display for ParseErrorKind {
     }
 }
 
+/// What lowering found wrong with a control stream that parsed.
+///
+/// `Display` gives the message shown to users.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LoweringErrorKind {
+    // $DATA
+    InvalidFilter {
+        text: String,
+    },
+    RecordsNotInteger {
+        value: String,
+    },
+    AcceptWithIgnore,
+    // $THETA
+    ThetaWithoutValue,
+    ThetaValueCount {
+        found: usize,
+    },
+    ThetaBoundsViolated,
+    NamesCountMismatch {
+        names: usize,
+        parameters: usize,
+    },
+    // $OMEGA and $SIGMA
+    DuplicateDiagonalScale,
+    DuplicateOffDiagonalScale,
+    CholeskyWithScale,
+    OffDiagonalScaleOnBlock1,
+    BlockSizeNotPositive,
+    BlockSizeMissing,
+    InvalidSameCount {
+        text: String,
+    },
+    NamesRequireBlock,
+    FlagNotInline {
+        flag: String,
+    },
+    OffDiagonalFlagOnDiagonal {
+        flag: String,
+    },
+    ConflictingParametrization {
+        flag: String,
+    },
+    ParametrizationInParensInBlock,
+    ValuesCount {
+        found: usize,
+    },
+    BlockValueCount {
+        size: u64,
+        expected: u128,
+        found: usize,
+    },
+    FlagOnSame {
+        flag: String,
+    },
+    SameWithValues,
+    /// `size` is 0 when the SAME record had no size and no BLOCK before it.
+    SameWithoutPrecedingBlock {
+        size: u64,
+    },
+    // $SIMULATION
+    SeedGroupTooManyValues {
+        found: usize,
+    },
+    SeedMissing,
+    Seed2WithNegativeSeed1,
+    FirstSourceDistribution {
+        found: String,
+    },
+    SeedOutOfRange {
+        text: String,
+    },
+    DuplicateDistribution {
+        found: String,
+    },
+    TooManySources {
+        found: usize,
+    },
+    OmittedWithOthers,
+    MissingSource,
+    ClockseedMissing,
+    OptionRequiresValue {
+        option: String,
+    },
+    OptionTakesNoValue {
+        option: String,
+    },
+    ClockseedValue {
+        value: String,
+    },
+    TrueValue {
+        value: String,
+    },
+    IntegerRequired {
+        option: String,
+        value: String,
+    },
+    NonparametricWithoutMsfi,
+    OnlysimWithEstimation,
+    NegativeSeed1OnFirstProblem,
+    // Abbreviated code
+    MissingCodeBlock,
+}
+
+impl fmt::Display for LoweringErrorKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use LoweringErrorKind::*;
+        match self {
+            InvalidFilter { text } => write!(f, "invalid filter: '{text}'"),
+            RecordsNotInteger { value } => {
+                write!(f, "RECORDS value '{value}' is not a valid integer")
+            }
+            AcceptWithIgnore => write!(f, "ACCEPT and IGNORE cannot both be specified in $DATA"),
+            ThetaWithoutValue => write!(f, "theta requires at least one numeric value"),
+            ThetaValueCount { found } => write!(
+                f,
+                "expected 1 to 3 numeric values in theta bounds, found {found}"
+            ),
+            ThetaBoundsViolated => {
+                write!(f, "theta bounds violated: requires lower <= init <= upper")
+            }
+            NamesCountMismatch { names, parameters } => write!(
+                f,
+                "NAMES count ({names}) does not match parameter count ({parameters})"
+            ),
+            DuplicateDiagonalScale => write!(
+                f,
+                "duplicate diagonal axis flag: SD and VAR cannot both be specified"
+            ),
+            DuplicateOffDiagonalScale => write!(
+                f,
+                "duplicate off-diagonal axis flag: CORR and COV cannot both be specified"
+            ),
+            CholeskyWithScale => write!(
+                f,
+                "CHOLESKY is mutually exclusive with SD, VAR, CORR, and COV"
+            ),
+            OffDiagonalScaleOnBlock1 => write!(
+                f,
+                "CORR and COV require n >= 2 \u{2014} BLOCK(1) has no off-diagonal elements"
+            ),
+            BlockSizeNotPositive => write!(f, "BLOCK size must be a positive integer"),
+            BlockSizeMissing => write!(f, "BLOCK requires a size, e.g. BLOCK(2)"),
+            InvalidSameCount { text } => write!(
+                f,
+                "invalid SAME count '{text}': expected a positive integer"
+            ),
+            NamesRequireBlock => write!(
+                f,
+                "NAMES requires BLOCK \u{2014} it is not valid on a diagonal $OMEGA/$SIGMA record"
+            ),
+            FlagNotInline { flag } => write!(
+                f,
+                "{flag} must appear inline after a value, not at record level"
+            ),
+            OffDiagonalFlagOnDiagonal { flag } => write!(
+                f,
+                "off-diagonal flag {flag} is not valid on diagonal $OMEGA/$SIGMA values"
+            ),
+            ConflictingParametrization { flag } => write!(
+                f,
+                "conflicting parametrization flag {flag}: only one of CHOLESKY, SD, or VAR may be specified per value"
+            ),
+            ParametrizationInParensInBlock => write!(
+                f,
+                "parametrization flags inside parentheses are not valid in a BLOCK record"
+            ),
+            ValuesCount { found } => write!(
+                f,
+                "VALUES requires exactly 2 values (diagonal, off-diagonal), found {found}"
+            ),
+            BlockValueCount {
+                size,
+                expected,
+                found,
+            } => write!(
+                f,
+                "BLOCK({size}) expects {expected} lower-triangle values, found {found}"
+            ),
+            FlagOnSame { flag } => write!(f, "{flag} is not allowed on a SAME block"),
+            SameWithValues => write!(f, "SAME block cannot contain parameter values"),
+            SameWithoutPrecedingBlock { size } => write!(
+                f,
+                "SAME must immediately follow a {} record",
+                block_label(*size)
+            ),
+            SeedGroupTooManyValues { found } => write!(
+                f,
+                "seed group allows at most 2 seed values (seed1 and optional seed2), found {found}"
+            ),
+            SeedMissing => write!(f, "seed group requires an integer seed1"),
+            Seed2WithNegativeSeed1 => write!(f, "seed2 must be 0 or omitted when seed1 is -1"),
+            FirstSourceDistribution { found } => write!(
+                f,
+                "first $SIMULATION seed group's distribution must be NORMAL, found {found}"
+            ),
+            SeedOutOfRange { text } => write!(
+                f,
+                "seed value '{text}' is out of range: must be -1 or an integer in [0, 2147483647]"
+            ),
+            DuplicateDistribution { found } => write!(
+                f,
+                "seed group already has a distribution; duplicate: {found}"
+            ),
+            TooManySources { found } => write!(
+                f,
+                "$SIMULATION allows at most 10 random-number sources, found {found}"
+            ),
+            OmittedWithOthers => write!(f, "OMITTED cannot be used with other $SIMULATION options"),
+            MissingSource => write!(
+                f,
+                "$SIMULATION requires a random-number source: specify at least one (seed) group, e.g. $SIMULATION (1)"
+            ),
+            ClockseedMissing => write!(f, "CLOCKSEED requires a value of 0 or 1"),
+            OptionRequiresValue { option } => {
+                write!(f, "$SIMULATION option {option} requires a value")
+            }
+            OptionTakesNoValue { option } => {
+                write!(f, "$SIMULATION option {option} does not take a value")
+            }
+            ClockseedValue { value } => write!(f, "CLOCKSEED must be 0 or 1, found '{value}'"),
+            TrueValue { value } => {
+                write!(f, "TRUE must be INITIAL, FINAL, or PRIOR, found '{value}'")
+            }
+            IntegerRequired { option, value } => {
+                write!(f, "{option} requires an integer value, found '{value}'")
+            }
+            NonparametricWithoutMsfi => {
+                write!(f, "NONPARAMETRIC distribution requires a $MSFI record")
+            }
+            OnlysimWithEstimation => {
+                write!(f, "$SIMULATION ONLYSIM is incompatible with $ESTIMATION")
+            }
+            NegativeSeed1OnFirstProblem => write!(f, "seed1 may not be -1 on the first $PROBLEM"),
+            MissingCodeBlock => write!(f, "missing code block"),
+        }
+    }
+}
+
+/// `BLOCK(n)`, or `BLOCK` when the size is unknown (0).
+pub(crate) fn block_label(size: u64) -> String {
+    if size == 0 {
+        "BLOCK".to_string()
+    } else {
+        format!("BLOCK({size})")
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ErrorKind {
     Parse(ParseErrorKind),
-    Lowering(String),
+    Lowering(LoweringErrorKind),
 }
 
 impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ErrorKind::Parse(kind) => write!(f, "{kind}"),
-            ErrorKind::Lowering(msg) => write!(f, "{msg}"),
+            ErrorKind::Lowering(kind) => write!(f, "{kind}"),
         }
     }
 }
@@ -92,8 +341,8 @@ impl Diagnostic {
         Self::new(ErrorKind::Parse(kind), span)
     }
 
-    pub fn lowering(message: impl Into<String>, span: Range<usize>) -> Self {
-        Self::new(ErrorKind::Lowering(message.into()), span)
+    pub fn lowering(kind: LoweringErrorKind, span: Range<usize>) -> Self {
+        Self::new(ErrorKind::Lowering(kind), span)
     }
 
     pub fn with_note(mut self, message: impl Into<String>, span: Range<usize>) -> Self {
