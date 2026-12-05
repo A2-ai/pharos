@@ -295,12 +295,16 @@ mod tests {
 
     #[test]
     fn file_uris_and_paths() {
-        let path = file_path(&"file:///models/a%20b/run1.ctl".parse().unwrap()).unwrap();
-        assert_eq!(path, Path::new("/models/a b/run1.ctl"));
-        assert_eq!(
-            file_uri(&path).unwrap().as_str(),
-            "file:///models/a%20b/run1.ctl"
+        #[cfg(not(windows))]
+        let (uri, expected) = ("file:///models/a%20b/run1.ctl", "/models/a b/run1.ctl");
+        #[cfg(windows)]
+        let (uri, expected) = (
+            "file:///C:/models/a%20b/run1.ctl",
+            r"C:\models\a b\run1.ctl",
         );
+        let path = file_path(&uri.parse().unwrap()).unwrap();
+        assert_eq!(path, Path::new(expected));
+        assert_eq!(file_uri(&path).unwrap().as_str(), uri);
         assert_eq!(file_path(&"untitled:Untitled-1".parse().unwrap()), None);
     }
 }

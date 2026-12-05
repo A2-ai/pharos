@@ -145,7 +145,12 @@ mod tests {
 
     #[test]
     fn relative_patterns_name_the_file_in_its_directory() {
-        let w = watcher(Path::new("/m/data/d.csv"), true).unwrap();
+        #[cfg(not(windows))]
+        let (dir, base_uri) = ("/m/data", "file:///m/data");
+        #[cfg(windows)]
+        let (dir, base_uri) = (r"C:\m\data", "file:///C:/m/data");
+        let dir = Path::new(dir);
+        let w = watcher(&dir.join("d.csv"), true).unwrap();
         let lsp::GlobPattern::Relative(p) = w.glob_pattern else {
             panic!("expected a relative pattern");
         };
@@ -153,12 +158,12 @@ mod tests {
         let lsp::OneOf::Right(base) = p.base_uri else {
             panic!("expected a base URI");
         };
-        assert_eq!(base.as_str(), "file:///m/data");
-        let odd = watcher(Path::new("/m/data/d[1].csv"), true).unwrap();
+        assert_eq!(base.as_str(), base_uri);
+        let odd = watcher(&dir.join("d[1].csv"), true).unwrap();
         let lsp::GlobPattern::Relative(p) = odd.glob_pattern else {
             panic!("expected a relative pattern");
         };
         assert_eq!(p.pattern, "*");
-        assert!(watcher(Path::new("/m/data/d[1].csv"), false).is_none());
+        assert!(watcher(&dir.join("d[1].csv"), false).is_none());
     }
 }

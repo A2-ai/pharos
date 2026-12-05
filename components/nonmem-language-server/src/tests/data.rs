@@ -10,9 +10,25 @@ use super::fake::FakeFs;
 use super::*;
 use crate::convert::file_uri;
 
-const DOC: &str = "/models/run1.ctl";
-const DOC_URI: &str = "file:///models/run1.ctl";
-const DATA: &str = "/models/data.csv";
+// Absolute paths on the system the tests run on, with the URI and watcher pattern a client
+// would use for them.
+#[cfg(not(windows))]
+mod paths {
+    pub const DOC: &str = "/models/run1.ctl";
+    pub const DOC_URI: &str = "file:///models/run1.ctl";
+    pub const DATA: &str = "/models/data.csv";
+    pub const DATA_GLOB: &str = "/models/data.csv";
+    pub const OTHER: &str = "/models/other.csv";
+}
+#[cfg(windows)]
+mod paths {
+    pub const DOC: &str = r"C:\models\run1.ctl";
+    pub const DOC_URI: &str = "file:///C:/models/run1.ctl";
+    pub const DATA: &str = r"C:\models\data.csv";
+    pub const DATA_GLOB: &str = "C:/models/data.csv";
+    pub const OTHER: &str = r"C:\models\other.csv";
+}
+use paths::*;
 const GOOD: &str = "ID,TIME,DV\n1,0,0\n1,1,3.2\n";
 
 /// A control stream that reads `path`.
@@ -161,7 +177,7 @@ fn watchers_are_registered_for_the_data_files_after_initialized() {
     assert_eq!(registration["method"], "workspace/didChangeWatchedFiles");
     assert_eq!(
         registration["registerOptions"]["watchers"],
-        json!([{ "globPattern": DATA }])
+        json!([{ "globPattern": DATA_GLOB }])
     );
     // Closing the document leaves nothing to watch.
     client.close(DOC_URI);
@@ -188,12 +204,12 @@ fn a_watched_file_event_reads_that_data_file_again() {
     );
     assert_eq!(fs.reads_begun(DATA), 1);
     fs.write(DATA, GOOD);
-    let event = |path: &str| json!({ "changes": [{ "uri": format!("file://{path}"), "type": 1 }] });
+    let event = |path: &str| {
+        let uri = file_uri(Path::new(path)).unwrap();
+        json!({ "changes": [{ "uri": uri.as_str(), "type": 1 }] })
+    };
     // An event for another file is ignored.
-    client.notify(
-        "workspace/didChangeWatchedFiles",
-        event("/models/other.csv"),
-    );
+    client.notify("workspace/didChangeWatchedFiles", event(OTHER));
     assert!(client.publications(DOC_URI).is_empty());
     assert_eq!(fs.reads_begun(DATA), 1);
     client.notify("workspace/didChangeWatchedFiles", event(DATA));
