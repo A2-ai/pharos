@@ -4,18 +4,170 @@ use std::path::Path;
 
 use crate::lexer::Token;
 
+/// A secondary location attached to a [`Diagnostic`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     pub(crate) message: String,
     pub(crate) span: Range<usize>,
 }
 
+impl Note {
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Byte range in the parsed text.
+    pub fn span(&self) -> Range<usize> {
+        self.span.clone()
+    }
+}
+
+/// What the parser found wrong in the text of a control record.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ParseErrorKind {
-    UnexpectedToken { expected: Vec<Token>, found: Token },
-    UnexpectedEof { expected: Vec<Token> },
-    InvalidLabel { text: String },
-    Message(String),
+    UnexpectedToken {
+        expected: Vec<Token>,
+        found: Token,
+    },
+    UnexpectedEof {
+        expected: Vec<Token>,
+    },
+    InvalidLabel {
+        text: String,
+    },
+    /// Text where a record header (`$NAME`) should start.
+    ExpectedRecord {
+        found: String,
+    },
+    /// A `$` alone at the start of a line.
+    MissingRecordName,
+    MissingDataFile,
+    UnknownDataOption {
+        option: String,
+    },
+    /// A token that cannot start an item of `record`.
+    UnexpectedInRecord {
+        record: &'static str,
+        found: String,
+    },
+    LabelWithoutValue {
+        found: String,
+    },
+    SameWithoutBlock,
+    /// A problem in abbreviated code (`$PK`, `$ERROR`, `$DES`, `$PRED`).
+    Code(CodeErrorKind),
+}
+
+/// What the parser found wrong in abbreviated code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CodeErrorKind {
+    /// `found` is `None` at the end of the code.
+    Expected {
+        expected: String,
+        found: Option<String>,
+    },
+    /// ELSE, ELSEIF, ENDIF or ENDDO with no block to close.
+    UnexpectedTerminator {
+        terminator: String,
+    },
+    TrailingInput,
+    UnexpectedEnd,
+    /// `IF ()` or `DO WHILE ()`.
+    MissingCondition {
+        statement: &'static str,
+    },
+    /// `X =` with nothing after it.
+    MissingValue,
+    /// More text on a line that should end, such as after an assignment.
+    ExpectedEndOf {
+        construct: &'static str,
+    },
+    /// `IF (cond)` with neither THEN nor a statement.
+    MissingStatement,
+    /// An IF or DO block that the code ends before closing.
+    Unterminated {
+        terminator: String,
+    },
+    UnexpectedInExpression {
+        found: String,
+    },
+    UnexpectedEndOfExpression,
+}
+
+impl ParseErrorKind {
+    /// A stable identifier for this kind of problem, such as `syntax/unexpected-token`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            ParseErrorKind::UnexpectedToken { .. } | ParseErrorKind::UnexpectedInRecord { .. } => {
+                "syntax/unexpected-token"
+            }
+            ParseErrorKind::UnexpectedEof { .. } => "syntax/unexpected-end",
+            ParseErrorKind::InvalidLabel { .. } => "syntax/invalid-label",
+            ParseErrorKind::ExpectedRecord { .. } => "syntax/expected-record",
+            ParseErrorKind::MissingRecordName => "syntax/missing-record-name",
+            ParseErrorKind::MissingDataFile => "syntax/missing-data-file",
+            ParseErrorKind::UnknownDataOption { .. } => "syntax/unknown-data-option",
+            ParseErrorKind::LabelWithoutValue { .. } => "syntax/label-without-value",
+            ParseErrorKind::SameWithoutBlock => "syntax/same-without-block",
+            ParseErrorKind::Code(kind) => kind.code(),
+        }
+    }
+}
+
+impl CodeErrorKind {
+    /// A stable identifier for this kind of problem, such as `code/unterminated-block`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            CodeErrorKind::Expected { .. } | CodeErrorKind::UnexpectedInExpression { .. } => {
+                "code/unexpected-token"
+            }
+            CodeErrorKind::UnexpectedTerminator { .. } => "code/unexpected-terminator",
+            CodeErrorKind::TrailingInput => "code/trailing-input",
+            CodeErrorKind::UnexpectedEnd | CodeErrorKind::UnexpectedEndOfExpression => {
+                "code/unexpected-end"
+            }
+            CodeErrorKind::MissingCondition { .. } => "code/missing-condition",
+            CodeErrorKind::MissingValue => "code/missing-value",
+            CodeErrorKind::ExpectedEndOf { .. } => "code/expected-end-of-line",
+            CodeErrorKind::MissingStatement => "code/missing-statement",
+            CodeErrorKind::Unterminated { .. } => "code/unterminated-block",
+        }
+    }
+}
+
+impl fmt::Display for CodeErrorKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CodeErrorKind::Expected {
+                expected,
+                found: Some(found),
+            } => write!(f, "expected {expected}, found {found}"),
+            CodeErrorKind::Expected {
+                expected,
+                found: None,
+            } => write!(f, "expected {expected}, found end of input"),
+            CodeErrorKind::UnexpectedTerminator { terminator } => {
+                write!(f, "unexpected {terminator}")
+            }
+            CodeErrorKind::TrailingInput => write!(f, "unexpected trailing input"),
+            CodeErrorKind::UnexpectedEnd => write!(f, "unexpected end of input"),
+            CodeErrorKind::MissingCondition { statement } => {
+                write!(f, "missing {statement} condition")
+            }
+            CodeErrorKind::MissingValue => write!(f, "missing assignment right-hand side"),
+            CodeErrorKind::ExpectedEndOf { construct } => write!(f, "expected end of {construct}"),
+            CodeErrorKind::MissingStatement => {
+                write!(f, "expected THEN or statement after IF condition")
+            }
+            CodeErrorKind::Unterminated { terminator } => write!(f, "missing {terminator}"),
+            CodeErrorKind::UnexpectedInExpression { found } => {
+                write!(f, "unexpected {found} in expression")
+            }
+            CodeErrorKind::UnexpectedEndOfExpression => write!(f, "unexpected end of expression"),
+        }
+    }
 }
 
 impl fmt::Display for ParseErrorKind {
@@ -52,7 +204,27 @@ impl fmt::Display for ParseErrorKind {
                 f,
                 "invalid label '{text}': must start with a letter and contain only letters, digits, or underscores"
             ),
-            ParseErrorKind::Message(s) => write!(f, "{s}"),
+            ParseErrorKind::ExpectedRecord { found } => write!(
+                f,
+                "expected a control record (e.g. $PROBLEM, $DATA), found '{found}'"
+            ),
+            ParseErrorKind::MissingRecordName => write!(f, "expected a record name after '$'"),
+            ParseErrorKind::MissingDataFile => write!(f, "expected a filename after $DATA"),
+            ParseErrorKind::UnknownDataOption { option } => {
+                write!(f, "unknown $DATA option '{option}'")
+            }
+            ParseErrorKind::UnexpectedInRecord { record, found } => {
+                write!(f, "unexpected token '{found}' in {record}")
+            }
+            ParseErrorKind::LabelWithoutValue { found } => write!(
+                f,
+                "expected a number after '=' in label assignment, found '{found}'"
+            ),
+            ParseErrorKind::SameWithoutBlock => write!(
+                f,
+                "SAME requires an explicit BLOCK(n) \u{2014} $OMEGA SAME alone is invalid"
+            ),
+            ParseErrorKind::Code(kind) => write!(f, "{kind}"),
         }
     }
 }
@@ -160,6 +332,58 @@ pub enum LoweringErrorKind {
     NegativeSeed1OnFirstProblem,
     // Abbreviated code
     MissingCodeBlock,
+}
+
+impl LoweringErrorKind {
+    /// A stable identifier for this kind of problem, such as `theta/bounds`.
+    pub fn code(&self) -> &'static str {
+        use LoweringErrorKind::*;
+        match self {
+            InvalidFilter { .. } => "data/invalid-filter",
+            RecordsNotInteger { .. } => "data/records-not-integer",
+            AcceptWithIgnore => "data/accept-and-ignore",
+            ThetaWithoutValue => "theta/no-value",
+            ThetaValueCount { .. } => "theta/value-count",
+            ThetaBoundsViolated => "theta/bounds",
+            NamesCountMismatch { .. } => "theta/names-count",
+            DuplicateDiagonalScale => "matrix/duplicate-diagonal-scale",
+            DuplicateOffDiagonalScale => "matrix/duplicate-off-diagonal-scale",
+            CholeskyWithScale => "matrix/cholesky-with-scale",
+            OffDiagonalScaleOnBlock1 => "matrix/off-diagonal-scale-on-block-1",
+            BlockSizeNotPositive => "matrix/block-size",
+            BlockSizeMissing => "matrix/block-size-missing",
+            InvalidSameCount { .. } => "matrix/same-count",
+            NamesRequireBlock => "matrix/names-without-block",
+            FlagNotInline { .. } => "matrix/flag-position",
+            OffDiagonalFlagOnDiagonal { .. } => "matrix/off-diagonal-flag-on-diagonal",
+            ConflictingParametrization { .. } => "matrix/conflicting-parametrization",
+            ParametrizationInParensInBlock => "matrix/parametrization-in-block",
+            ValuesCount { .. } => "matrix/values-count",
+            BlockValueCount { .. } => "matrix/block-value-count",
+            FlagOnSame { .. } => "matrix/flag-on-same",
+            SameWithValues => "matrix/same-with-values",
+            SameWithoutPrecedingBlock { .. } => "matrix/same-without-block",
+            SeedGroupTooManyValues { .. } => "simulation/seed-count",
+            SeedMissing => "simulation/seed-missing",
+            Seed2WithNegativeSeed1 => "simulation/seed2-with-negative-seed1",
+            FirstSourceDistribution { .. } => "simulation/first-distribution",
+            SeedOutOfRange { .. } => "simulation/seed-range",
+            DuplicateDistribution { .. } => "simulation/duplicate-distribution",
+            TooManySources { .. } => "simulation/source-count",
+            OmittedWithOthers => "simulation/omitted-with-others",
+            MissingSource => "simulation/missing-source",
+            ClockseedMissing => "simulation/clockseed-missing",
+            OptionRequiresValue { .. } => "simulation/option-requires-value",
+            OptionTakesNoValue { .. } => "simulation/option-takes-no-value",
+            ClockseedValue { .. } => "simulation/clockseed-value",
+            TrueValue { .. } => "simulation/true-value",
+            IntegerRequired { .. } => "simulation/integer-required",
+            NonparametricWithoutMsfi => "simulation/nonparametric-without-msfi",
+            OnlysimWithEstimation => "simulation/onlysim-with-estimation",
+            NegativeSeed1OnFirstProblem => "simulation/negative-seed1-on-first-problem",
+            MissingCodeBlock => "code/missing-block",
+        }
+    }
 }
 
 impl fmt::Display for LoweringErrorKind {
@@ -328,7 +552,24 @@ pub struct Diagnostic {
     pub notes: Vec<Note>,
 }
 
+impl ErrorKind {
+    /// A stable identifier for this kind of problem. See [`ParseErrorKind::code`] and
+    /// [`LoweringErrorKind::code`].
+    pub fn code(&self) -> &'static str {
+        match self {
+            ErrorKind::Parse(kind) => kind.code(),
+            ErrorKind::Lowering(kind) => kind.code(),
+        }
+    }
+}
+
 impl Diagnostic {
+    /// A stable identifier for this kind of problem, such as `theta/bounds`. Codes
+    /// do not change when a message is reworded.
+    pub fn code(&self) -> &'static str {
+        self.kind.code()
+    }
+
     pub fn new(kind: ErrorKind, span: Range<usize>) -> Self {
         Self {
             kind,
@@ -421,4 +662,65 @@ fn byte_offset_to_line_col(source: &str, offset: usize) -> (usize, usize) {
 /// Extract the text of a given 0-based line number.
 fn source_line(source: &str, line: usize) -> &str {
     source.split('\n').nth(line).unwrap_or("")
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::model::Model;
+
+    fn is_code(code: &str) -> bool {
+        let mut parts = code.split('/');
+        let ok = |s: Option<&str>| {
+            s.is_some_and(|s| {
+                !s.is_empty()
+                    && !s.starts_with('-')
+                    && s.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+            })
+        };
+        ok(parts.next()) && ok(parts.next()) && parts.next().is_none()
+    }
+
+    /// The code of every diagnostic the error fixtures produce. Codes are an interface:
+    /// a change here is a change for every program that reads them.
+    #[test]
+    fn error_fixture_codes() {
+        let mut lines = Vec::new();
+        for path in glob::glob("test_data/errors/*.mod").unwrap() {
+            let path = path.unwrap();
+            let text = fs_err::read_to_string(&path).unwrap();
+            let diagnostics = Model::inner_parse(&text).expect_err("an error fixture");
+            let codes: Vec<&str> = diagnostics.iter().map(|d| d.code()).collect();
+            for code in &codes {
+                assert!(is_code(code), "{code}");
+            }
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            lines.push(format!("{name}: {}", codes.join(", ")));
+        }
+        lines.sort();
+        insta::assert_snapshot!(lines.join("\n"));
+    }
+
+    #[test]
+    fn abbreviated_code_errors_have_codes() {
+        let cases = [
+            ("X=", "code/missing-value"),
+            ("IF (X.GT.1) THEN\nY=1\n", "code/unterminated-block"),
+            ("ENDIF\n", "code/unexpected-terminator"),
+            ("IF () Y=1\n", "code/missing-condition"),
+            ("X=1 2\n", "code/expected-end-of-line"),
+            ("X=(1+)\n", "code/unexpected-token"),
+            ("X=(1+\n", "code/unexpected-end"),
+        ];
+        for (code, expected) in cases {
+            let text = format!("$PROBLEM x\n$PK\n{code}\n$THETA 1\n");
+            let diagnostics = Model::inner_parse(&text).expect_err(code);
+            assert_eq!(
+                diagnostics[0].code(),
+                expected,
+                "{code:?}: {}",
+                diagnostics[0]
+            );
+        }
+    }
 }

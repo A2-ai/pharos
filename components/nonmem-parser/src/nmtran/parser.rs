@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use super::lexer::{NmtranSpannedToken, NmtranToken};
 use crate::cst::{NmtranChild, NmtranCodeBlock, NmtranNode, NmtranNodeKind};
-use crate::errors::{Diagnostic, ParseErrorKind};
+use crate::errors::{CodeErrorKind, Diagnostic, ParseErrorKind};
 
 /// Blocks we can expect to close something
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +54,10 @@ fn infix_bp(tok: &NmtranToken) -> Option<(u8, u8)> {
         NmtranToken::StarStar => Some((12, 11)), // right-associative
         _ => None,
     }
+}
+
+fn code_error(kind: CodeErrorKind, span: Range<usize>) -> Diagnostic {
+    Diagnostic::parse(ParseErrorKind::Code(kind), span)
 }
 
 pub(crate) struct NmtranParser {
@@ -143,19 +147,25 @@ impl NmtranParser {
                 self.eat(children);
                 Ok(())
             }
-            Some(t) => Err(Diagnostic::parse(
-                ParseErrorKind::Message(format!("expected {tok}, found {t}")),
+            Some(t) => Err(code_error(
+                CodeErrorKind::Expected {
+                    expected: tok.to_string(),
+                    found: Some(t.to_string()),
+                },
                 self.current_span(),
             )),
-            None => Err(Diagnostic::parse(
-                ParseErrorKind::Message(format!("expected {tok}, found end of input")),
+            None => Err(code_error(
+                CodeErrorKind::Expected {
+                    expected: tok.to_string(),
+                    found: None,
+                },
                 self.eof_span(),
             )),
         }
     }
 
-    fn error_here(&self, message: impl Into<String>) -> Diagnostic {
-        Diagnostic::parse(ParseErrorKind::Message(message.into()), self.current_span())
+    fn error_here(&self, kind: CodeErrorKind) -> Diagnostic {
+        code_error(kind, self.current_span())
     }
 
     /// Skip whitespace/comments and treat `&\n` as line continuation.
@@ -233,9 +243,11 @@ impl NmtranParser {
         if self.idx == self.tokens.len() {
             Ok(())
         } else if let Some(term) = self.peek_block_term() {
-            Err(self.error_here(format!("unexpected {term}")))
+            Err(self.error_here(CodeErrorKind::UnexpectedTerminator {
+                terminator: term.to_string(),
+            }))
         } else {
-            Err(self.error_here("unexpected trailing input"))
+            Err(self.error_here(CodeErrorKind::TrailingInput))
         }
     }
 
@@ -271,7 +283,9 @@ impl NmtranParser {
                 if terminators.contains(&term) {
                     break;
                 }
-                return Err(self.error_here(format!("unexpected {term}")));
+                return Err(self.error_here(CodeErrorKind::UnexpectedTerminator {
+                    terminator: term.to_string(),
+                }));
             }
 
             children.push(NmtranChild::Node(self.parse_stmt()?));
@@ -281,12 +295,9 @@ impl NmtranParser {
     }
 
     fn parse_stmt(&mut self) -> Result<NmtranNode, Diagnostic> {
-        let (idx, tok) = self.peek_non_trivia().ok_or_else(|| {
-            Diagnostic::parse(
-                ParseErrorKind::Message("unexpected end of input".into()),
-                self.eof_span(),
-            )
-        })?;
+        let (idx, tok) = self
+            .peek_non_trivia()
+            .ok_or_else(|| code_error(CodeErrorKind::UnexpectedEnd, self.eof_span()))?;
 
         match tok.token {
             NmtranToken::IfKw | NmtranToken::ElseIfKw => return self.parse_if(),
@@ -337,13 +348,13 @@ impl NmtranParser {
     fn parse_required_paren_expr(
         &mut self,
         children: &mut Vec<NmtranChild>,
-        empty_message: &str,
+        statement: &'static str,
     ) -> Result<(), Diagnostic> {
         self.expect(NmtranToken::LeftParen, children)?;
         self.collect_trivia(children, false);
 
         if matches!(self.peek(), Some(NmtranToken::RightParen)) {
-            return Err(self.error_here(empty_message));
+            return Err(self.error_here(CodeErrorKind::MissingCondition { statement }));
         }
 
         children.push(self.parse_expr(0)?);
@@ -372,14 +383,16 @@ impl NmtranParser {
         self.collect_trivia(&mut children, false);
 
         if self.at_stmt_end() {
-            return Err(self.error_here("missing assignment right-hand side"));
+            return Err(self.error_here(CodeErrorKind::MissingValue));
         }
 
         children.push(self.parse_expr(0)?);
         self.collect_trivia(&mut children, false);
 
         if !self.at_stmt_end() {
-            return Err(self.error_here("expected end of assignment"));
+            return Err(self.error_here(CodeErrorKind::ExpectedEndOf {
+                construct: "assignment",
+            }));
         }
 
         Ok(NmtranNode {
@@ -394,14 +407,16 @@ impl NmtranParser {
         self.collect_trivia(&mut children, false);
         self.eat(&mut children); // IF or ELSEIF
         self.collect_trivia(&mut children, false);
-        self.parse_required_paren_expr(&mut children, "missing IF condition")?;
+        self.parse_required_paren_expr(&mut children, "IF")?;
 
         if self.peek_is(NmtranToken::ThenKw) {
             self.eat(&mut children);
             self.collect_trivia(&mut children, false);
 
             if !self.at_stmt_end() {
-                return Err(self.error_here("expected end of IF header after THEN"));
+                return Err(self.error_here(CodeErrorKind::ExpectedEndOf {
+                    construct: "IF header after THEN",
+                }));
             }
 
             children.extend(self.parse_stmts_until(IF_TERMINATORS)?);
@@ -417,7 +432,9 @@ impl NmtranParser {
                     children.push(NmtranChild::Node(self.parse_if()?));
                 } else {
                     if !self.at_stmt_end() {
-                        return Err(self.error_here("expected end of ELSE header"));
+                        return Err(self.error_here(CodeErrorKind::ExpectedEndOf {
+                            construct: "ELSE header",
+                        }));
                     }
 
                     children.extend(self.parse_stmts_until(ELSE_TERMINATORS)?);
@@ -439,7 +456,7 @@ impl NmtranParser {
             }
         } else {
             if self.at_stmt_end() {
-                return Err(self.error_here("expected THEN or statement after IF condition"));
+                return Err(self.error_here(CodeErrorKind::MissingStatement));
             }
             children.push(NmtranChild::Node(self.parse_stmt()?));
         }
@@ -471,7 +488,9 @@ impl NmtranParser {
             }
         }
 
-        Err(self.error_here(format!("missing {label}")))
+        Err(self.error_here(CodeErrorKind::Unterminated {
+            terminator: label.to_string(),
+        }))
     }
 
     fn parse_do_while(&mut self) -> Result<NmtranNode, Diagnostic> {
@@ -484,10 +503,12 @@ impl NmtranParser {
             self.eat(&mut children); // WHILE (split form only)
             self.collect_trivia(&mut children, false);
         }
-        self.parse_required_paren_expr(&mut children, "missing DO WHILE condition")?;
+        self.parse_required_paren_expr(&mut children, "DO WHILE")?;
 
         if !self.at_stmt_end() {
-            return Err(self.error_here("expected end of DO WHILE header"));
+            return Err(self.error_here(CodeErrorKind::ExpectedEndOf {
+                construct: "DO WHILE header",
+            }));
         }
 
         children.extend(self.parse_stmts_until(DO_TERMINATORS)?);
@@ -598,12 +619,14 @@ impl NmtranParser {
                 self.idx += 1;
                 Ok(NmtranChild::Token(i))
             }
-            Some(t) => Err(Diagnostic::parse(
-                ParseErrorKind::Message(format!("unexpected {t} in expression")),
+            Some(t) => Err(code_error(
+                CodeErrorKind::UnexpectedInExpression {
+                    found: t.to_string(),
+                },
                 self.current_span(),
             )),
-            None => Err(Diagnostic::parse(
-                ParseErrorKind::Message("unexpected end of expression".into()),
+            None => Err(code_error(
+                CodeErrorKind::UnexpectedEndOfExpression,
                 self.eof_span(),
             )),
         }

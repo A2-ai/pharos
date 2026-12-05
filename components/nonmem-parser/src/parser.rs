@@ -51,10 +51,9 @@ impl Parser {
                 None => break,
                 Some(t) => {
                     return Err(Diagnostic::parse(
-                        ParseErrorKind::Message(format!(
-                            "expected a control record (e.g. $PROBLEM, $DATA), found '{}'",
-                            t.text
-                        )),
+                        ParseErrorKind::ExpectedRecord {
+                            found: t.text.clone(),
+                        },
                         t.span.clone(),
                     ));
                 }
@@ -70,7 +69,7 @@ impl Parser {
         let name = &header.text;
         if name == "$" {
             return Err(Diagnostic::parse(
-                ParseErrorKind::Message("expected a record name after '$'".into()),
+                ParseErrorKind::MissingRecordName,
                 header.span.clone(),
             ));
         }
@@ -364,7 +363,7 @@ impl Parser {
             Some(Token::QuotedString | Token::Symbol) => self.eat(&mut node),
             _ => {
                 return Err(Diagnostic::parse(
-                    ParseErrorKind::Message("expected a filename after $DATA".into()),
+                    ParseErrorKind::MissingDataFile,
                     self.eof_span(),
                 ));
             }
@@ -517,10 +516,9 @@ impl Parser {
 
                         _ => {
                             return Err(Diagnostic::parse(
-                                ParseErrorKind::Message(format!(
-                                    "unknown $DATA option '{}'",
-                                    tok.text
-                                )),
+                                ParseErrorKind::UnknownDataOption {
+                                    option: tok.text.clone(),
+                                },
                                 tok.span.clone(),
                             ));
                         }
@@ -1190,10 +1188,10 @@ impl Parser {
                 }
                 _ => {
                     return Err(Diagnostic::parse(
-                        ParseErrorKind::Message(format!(
-                            "unexpected token '{}' in $THETA",
-                            tok.text
-                        )),
+                        ParseErrorKind::UnexpectedInRecord {
+                            record: "$THETA",
+                            found: tok.text.clone(),
+                        },
                         tok.span.clone(),
                     ));
                 }
@@ -1348,10 +1346,9 @@ impl Parser {
                                 self.peek_or_eof(&[Token::Int, Token::Float, Token::Infinity])?;
                             if !matches!(next.token, Token::Int | Token::Float | Token::Infinity) {
                                 return Err(Diagnostic::parse(
-                                    ParseErrorKind::Message(format!(
-                                        "expected a number after '=' in label assignment, found '{}'",
-                                        next.text
-                                    )),
+                                    ParseErrorKind::LabelWithoutValue {
+                                        found: next.text.clone(),
+                                    },
                                     next.span.clone(),
                                 ));
                             }
@@ -1366,10 +1363,10 @@ impl Parser {
                 }
                 _ => {
                     return Err(Diagnostic::parse(
-                        ParseErrorKind::Message(format!(
-                            "unexpected token '{}' in $OMEGA/$SIGMA",
-                            tok.text
-                        )),
+                        ParseErrorKind::UnexpectedInRecord {
+                            record: "$OMEGA/$SIGMA",
+                            found: tok.text.clone(),
+                        },
                         tok.span.clone(),
                     ));
                 }
@@ -1382,12 +1379,7 @@ impl Parser {
         if let Some(span) = same_span
             && !has_block
         {
-            return Err(Diagnostic::parse(
-                ParseErrorKind::Message(
-                    "SAME requires an explicit BLOCK(n) — $OMEGA SAME alone is invalid".into(),
-                ),
-                span,
-            ));
+            return Err(Diagnostic::parse(ParseErrorKind::SameWithoutBlock, span));
         }
 
         Ok(node)
