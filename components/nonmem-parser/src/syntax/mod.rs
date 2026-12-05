@@ -14,6 +14,9 @@
 //! fails on the first error.
 
 mod code;
+mod lowered;
+#[cfg(test)]
+mod lowered_tests;
 mod newlines;
 mod record;
 #[cfg(test)]
@@ -23,6 +26,15 @@ mod token;
 use std::ops::Range;
 
 pub use code::{Assign, Binary, CallExpr, CodeBlock, DoWhile, Expr, If, Line, Paren, Stmt, Unary};
+pub use lowered::{
+    Column, Dataset, Lowered, MOST_PARAMETERS, MatrixEntry, MatrixSource, Params, Theta,
+    ThetaSource, Uncertain,
+};
+
+pub use crate::ast::{
+    Abbreviated, Data, DataFilter, Estimation, InputColumn, InputColumnKind, OmegaSigmaParam,
+    Subroutines, Table, ThetaParameter,
+};
 pub use record::{Item, ItemKind, Record};
 pub use token::{Token, TokenKind};
 

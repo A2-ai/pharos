@@ -377,7 +377,7 @@ impl<'a> Lowerer<'a> {
         out.trim().to_string()
     }
 
-    fn lower_input(&self, node: &CstNode) -> Vec<InputColumn> {
+    pub(crate) fn lower_input(&self, node: &CstNode) -> Vec<InputColumn> {
         let mut out = vec![];
 
         for (child_idx, child) in node.children.iter().enumerate() {
