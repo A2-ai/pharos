@@ -1492,6 +1492,36 @@ mod tests {
     }
 
     #[test]
+    fn unrecognized_characters_are_errors_not_panics() {
+        // A non-breaking space where a value is expected is reported with its span.
+        let input = "$PROBLEM x\n$THETA 1\u{00A0}2\n";
+        let err = Parser::new(input).parse().unwrap_err();
+        assert_eq!(&input[err.span.clone()], "\u{00A0}");
+
+        // Vertical tab and form feed separate values like spaces.
+        let input = "$PROBLEM x\n$THETA 1\x0B2\x0C3\n";
+        let model = crate::Model::inner_parse(input).unwrap();
+        assert_eq!(model.thetas.len(), 3);
+
+        // Any blank character, inserted anywhere in any fixture, never panics: not in
+        // the main lexer, not in abbreviated code, and not in lowering.
+        let blanks = [
+            '\u{000B}', '\u{000C}', '\u{0085}', '\u{00A0}', '\u{2028}', '\u{3000}',
+        ];
+        for path in glob::glob("test_data/*.mod").unwrap() {
+            let text = fs_err::read_to_string(path.unwrap()).unwrap();
+            let offsets = text.char_indices().map(|(i, _)| i).step_by(7);
+            for offset in offsets {
+                for c in blanks {
+                    let mut input = text.clone();
+                    input.insert(offset, c);
+                    let _ = crate::Model::inner_parse(&input);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn can_parse_mod_files() {
         glob!("../test_data/", "*.mod", |path| {
             let input = fs_err::read_to_string(path).unwrap();

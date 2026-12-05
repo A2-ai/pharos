@@ -21,7 +21,8 @@ pub enum Token {
     Equals,
     #[token("\n")]
     Newline,
-    #[regex(r"[ \t\r]+")]
+    // Vertical tab and form feed are blank in a FORTRAN-era text file.
+    #[regex(r"[ \t\r\x0B\x0C]+")]
     Whitespace,
 
     // Float must come before Int so logos prefers the longer match.
@@ -48,6 +49,10 @@ pub enum Token {
     // Handles identifiers, keywords, file paths, single characters like # or @, etc.
     #[regex(r"[^\s,;()=\n]+", priority = 1)]
     Symbol,
+
+    /// A character no other token accepts, such as a non-breaking space. It is
+    /// kept as a token so the text still round-trips, and the parser reports it.
+    Unknown,
 }
 
 impl fmt::Display for Token {
@@ -66,6 +71,7 @@ impl fmt::Display for Token {
             Token::ControlRecord => write!(f, "a control record"),
             Token::Comment => write!(f, "a comment"),
             Token::Symbol => write!(f, "a name"),
+            Token::Unknown => write!(f, "an unrecognized character"),
         }
     }
 }
@@ -81,12 +87,75 @@ pub fn lex(input: &str) -> Vec<SpannedToken> {
     let mut tokens = Vec::new();
     for (result, span) in Token::lexer(input).spanned() {
         let text = input[span.clone()].to_string();
-        match result {
-            Ok(token) => tokens.push(SpannedToken { token, span, text }),
-            Err(()) => {
-                unreachable!("should not fail");
+        let token = result.unwrap_or(Token::Unknown);
+        tokens.push(SpannedToken { token, span, text });
+    }
+    tokens
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every code point with the Unicode `White_Space` property.
+    const WHITE_SPACE: &[char] = &[
+        '\u{0009}', '\u{000A}', '\u{000B}', '\u{000C}', '\u{000D}', '\u{0020}', '\u{0085}',
+        '\u{00A0}', '\u{1680}', '\u{2000}', '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}',
+        '\u{2005}', '\u{2006}', '\u{2007}', '\u{2008}', '\u{2009}', '\u{200A}', '\u{2028}',
+        '\u{2029}', '\u{202F}', '\u{205F}', '\u{3000}',
+    ];
+
+    fn round_trips(input: &str) {
+        let tokens = lex(input);
+        let text: String = tokens.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(text, input);
+        let mut end = 0;
+        for t in &tokens {
+            assert_eq!(t.span.start, end, "tokens of {input:?} are not contiguous");
+            assert_eq!(&input[t.span.clone()], t.text);
+            end = t.span.end;
+        }
+    }
+
+    #[test]
+    fn any_white_space_character_lexes() {
+        for &c in WHITE_SPACE {
+            for input in [
+                format!("$THETA 1{c}2\n"),
+                format!("{c}$PROBLEM x\n"),
+                format!("$PK\nCL=THETA(1){c}\n"),
+            ] {
+                round_trips(&input);
             }
         }
     }
-    tokens
+
+    #[test]
+    fn vertical_tab_and_form_feed_are_whitespace() {
+        let tokens = lex("$THETA 1\x0B2\x0C3");
+        let kinds: Vec<_> = tokens.iter().map(|t| t.token.clone()).collect();
+        assert_eq!(
+            kinds,
+            [
+                Token::ControlRecord,
+                Token::Whitespace,
+                Token::Int,
+                Token::Whitespace,
+                Token::Int,
+                Token::Whitespace,
+                Token::Int,
+            ]
+        );
+    }
+
+    #[test]
+    fn other_characters_become_unknown_tokens() {
+        let tokens = lex("$THETA 1\u{00A0}2");
+        let unknown: Vec<_> = tokens
+            .iter()
+            .filter(|t| t.token == Token::Unknown)
+            .map(|t| t.text.as_str())
+            .collect();
+        assert_eq!(unknown, ["\u{00A0}"]);
+    }
 }
