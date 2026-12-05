@@ -6,6 +6,7 @@ use crate::lexer;
 use crate::lexer::{SpannedToken, Token};
 use crate::nmtran::NmtranParser;
 use crate::nmtran::lex_nmtran;
+use crate::record_kind::RecordKind;
 
 /// Each data item label consists of letters (A-Z) and numerals (0-9), but it must begin with a letter.
 /// Starting with NONMEM 7.1, the underscore character _ may be used in a data item
@@ -16,48 +17,6 @@ fn is_valid_label(s: &str) -> bool {
         _ => return false,
     }
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-/// `[(canonical name, [aliases])]`
-const RECORDS: &[(&str, &[&str])] = &[
-    ("PROBLEM", &[]),
-    ("INPUT", &["INPT"]),
-    ("DATA", &[]),
-    ("SUBROUTINES", &[]),
-    ("THETA", &["THTA"]),
-    ("OMEGA", &[]),
-    ("SIGMA", &[]),
-    ("ESTIMATION", &["ESTIMATE", "ESTIMATES"]),
-    ("TABLE", &[]),
-    ("SIMULATION", &[]),
-    ("COVARIANCE", &["COVR"]),
-    ("ABBREVIATED", &[]),
-    ("PK", &[]),
-    ("ERROR", &[]),
-    ("DES", &[]),
-    ("PRED", &[]),
-    ("MSFI", &[]),
-];
-
-/// Tries to resolve a name into its canonical version.
-/// Handles aliases and short versions (eg EST instead of ESTIMATE)
-fn resolve_record(name: &str) -> Option<&'static str> {
-    let name = name.trim_start_matches('$').to_ascii_uppercase();
-
-    for &(canonical, aliases) in RECORDS {
-        if name == canonical || aliases.contains(&name.as_str()) {
-            return Some(canonical);
-        }
-    }
-
-    if name.len() >= 3 {
-        let mut hits = RECORDS.iter().filter(|(c, _)| c.starts_with(name.as_str()));
-        if let (Some(&(canonical, _)), None) = (hits.next(), hits.next()) {
-            return Some(canonical);
-        }
-    }
-
-    None
 }
 
 #[derive(Debug)]
@@ -86,37 +45,7 @@ impl Parser {
 
             match self.peek() {
                 Some(t) if t.token == Token::ControlRecord => {
-                    let record_name = t.text.to_uppercase();
-
-                    let node = match resolve_record(&record_name) {
-                        Some("PROBLEM") => self.parse_problem()?,
-                        Some("INPUT") => self.parse_input()?,
-                        Some("DATA") => self.parse_data()?,
-                        Some("SUBROUTINES") => self.parse_subroutines()?,
-                        Some("THETA") => self.parse_theta()?,
-                        Some("OMEGA") => self.parse_omega()?,
-                        Some("SIGMA") => self.parse_sigma()?,
-                        Some("ESTIMATION") => self.parse_estimation()?,
-                        Some("TABLE") => self.parse_table()?,
-                        Some("SIMULATION") => self.parse_simulation()?,
-                        Some("COVARIANCE") => self.parse_covariance()?,
-                        Some("ABBREVIATED") => self.parse_abbreviated()?,
-                        Some("PK") => self.parse_code_block(NodeKind::Pk)?,
-                        Some("ERROR") => self.parse_code_block(NodeKind::ErrorBlock)?,
-                        Some("DES") => self.parse_code_block(NodeKind::Des)?,
-                        Some("PRED") => self.parse_code_block(NodeKind::Pred)?,
-                        Some("MSFI") => self.parse_msfi()?,
-                        // Unrecognized or ambiguous: pass through unparsed (still round-trips),
-                        // but surface it — it will not be lowered into the model.
-                        _ => {
-                            log::warn!(
-                                "control record '{record_name}' not recognized; passing it \
-                                 through unparsed — it will not be lowered into the model"
-                            );
-                            self.parse_unknown_record()
-                        }
-                    };
-
+                    let node = self.parse_record()?;
                     root.children.push(CstChild::Node(node));
                 }
                 None => break,
@@ -133,6 +62,47 @@ impl Parser {
         }
 
         Ok((root, self.tokens, self.source))
+    }
+
+    /// Parse one control record. The current token is its header.
+    fn parse_record(&mut self) -> Result<CstNode, Diagnostic> {
+        let header = &self.tokens[self.idx];
+        let name = &header.text;
+        if name == "$" {
+            return Err(Diagnostic::parse(
+                ParseErrorKind::Message("expected a record name after '$'".into()),
+                header.span.clone(),
+            ));
+        }
+        let Some(kind) = RecordKind::resolve(name) else {
+            // Unrecognized or ambiguous: pass through unparsed (still round-trips),
+            // but surface it — it will not be lowered into the model.
+            log::warn!(
+                "control record '{}' not recognized; passing it \
+                 through unparsed — it will not be lowered into the model",
+                name.to_uppercase()
+            );
+            return Ok(self.parse_unknown_record());
+        };
+        match kind {
+            RecordKind::Problem => self.parse_problem(),
+            RecordKind::Input => self.parse_input(),
+            RecordKind::Data => self.parse_data(),
+            RecordKind::Subroutines => self.parse_subroutines(),
+            RecordKind::Theta => self.parse_theta(),
+            RecordKind::Omega => self.parse_omega(),
+            RecordKind::Sigma => self.parse_sigma(),
+            RecordKind::Estimation => self.parse_estimation(),
+            RecordKind::Table => self.parse_table(),
+            RecordKind::Simulation => self.parse_simulation(),
+            RecordKind::Covariance => self.parse_covariance(),
+            RecordKind::Abbreviated => self.parse_abbreviated(),
+            RecordKind::Pk => self.parse_code_block(NodeKind::Pk),
+            RecordKind::Error => self.parse_code_block(NodeKind::ErrorBlock),
+            RecordKind::Des => self.parse_code_block(NodeKind::Des),
+            RecordKind::Pred => self.parse_code_block(NodeKind::Pred),
+            RecordKind::Msfi => self.parse_msfi(),
+        }
     }
 
     /// Swallow an unrecognized `$RECORD` and its tokens into an [`NodeKind::UnknownRecord`]
@@ -1372,7 +1342,8 @@ impl Parser {
                             self.expect(Token::Equals, &mut param)?;
                             self.collect_trivia(&mut param);
 
-                            // Must have at least one numeric value after =
+                            // A label names exactly one value. The values after it,
+                            // such as the rest of a BLOCK row, are parameters of their own.
                             let next =
                                 self.peek_or_eof(&[Token::Int, Token::Float, Token::Infinity])?;
                             if !matches!(next.token, Token::Int | Token::Float | Token::Infinity) {
@@ -1384,13 +1355,7 @@ impl Parser {
                                     next.span.clone(),
                                 ));
                             }
-
-                            // Consume all numbers (block rows can have multiple)
-                            while matches!(self.peek_non_trivia(), Some(t) if matches!(t.token, Token::Int | Token::Float | Token::Infinity))
-                            {
-                                self.collect_trivia(&mut param);
-                                self.eat(&mut param);
-                            }
+                            self.eat(&mut param);
 
                             // Attach inline flags on the same line
                             self.maybe_parse_omega_sigma_flags(&mut param);
@@ -1449,29 +1414,30 @@ mod tests {
     fn record_abbreviations_resolve() {
         // Legal NM-TRAN abbreviations (>=3 chars) and the curated non-prefix aliases all
         // resolve to the canonical record instead of silently becoming an UnknownRecord.
+        use RecordKind::*;
         let known = [
-            ("$EST", "ESTIMATION"),
-            ("$ESTIM", "ESTIMATION"),
-            ("$ESTIMATE", "ESTIMATION"),
-            ("$ESTIMATES", "ESTIMATION"),
-            ("$ESTIMATION", "ESTIMATION"),
-            ("$COVR", "COVARIANCE"),
-            ("$TAB", "TABLE"),
-            ("$THE", "THETA"),
-            ("$THTA", "THETA"),
-            ("$OME", "OMEGA"),
-            ("$SIG", "SIGMA"),
-            ("$SIM", "SIMULATION"),
-            ("$PK", "PK"),
-            ("$INPT", "INPUT"),
-            ("$sub", "SUBROUTINES"),
+            ("$EST", Estimation),
+            ("$ESTIM", Estimation),
+            ("$ESTIMATE", Estimation),
+            ("$ESTIMATES", Estimation),
+            ("$ESTIMATION", Estimation),
+            ("$COVR", Covariance),
+            ("$TAB", Table),
+            ("$THE", Theta),
+            ("$THTA", Theta),
+            ("$OME", Omega),
+            ("$SIG", Sigma),
+            ("$SIM", Simulation),
+            ("$PK", Pk),
+            ("$INPT", Input),
+            ("$sub", Subroutines),
         ];
-        for (input, canonical) in known {
-            assert_eq!(resolve_record(input), Some(canonical), "resolving {input}");
+        for (input, kind) in known {
+            assert_eq!(RecordKind::resolve(input), Some(kind), "resolving {input}");
         }
 
-        for input in ["$THETAP", "$OMEGAP", "$SIGMAP", "$FOOBAR", "$XY"] {
-            assert_eq!(resolve_record(input), None, "resolving {input}");
+        for input in ["$THETAP", "$OMEGAP", "$SIGMAP", "$FOOBAR", "$XY", "$"] {
+            assert_eq!(RecordKind::resolve(input), None, "resolving {input}");
         }
     }
 
@@ -1489,6 +1455,132 @@ mod tests {
             err.kind.to_string().contains("SAME requires"),
             "unexpected error message: {err:?}"
         );
+    }
+
+    #[test]
+    fn unrecognized_characters_are_errors_not_panics() {
+        // A non-breaking space where a value is expected is reported with its span.
+        let input = "$PROBLEM x\n$THETA 1\u{00A0}2\n";
+        let err = Parser::new(input).parse().unwrap_err();
+        assert_eq!(&input[err.span.clone()], "\u{00A0}");
+
+        // Vertical tab and form feed separate values like spaces.
+        let input = "$PROBLEM x\n$THETA 1\x0B2\x0C3\n";
+        let model = crate::Model::inner_parse(input).unwrap();
+        assert_eq!(model.thetas.len(), 3);
+
+        // Any blank character, inserted anywhere in any fixture, never panics: not in
+        // the main lexer, not in abbreviated code, and not in lowering.
+        let blanks = [
+            '\u{000B}', '\u{000C}', '\u{0085}', '\u{00A0}', '\u{2028}', '\u{3000}',
+        ];
+        for path in glob::glob("test_data/*.mod").unwrap() {
+            let text = fs_err::read_to_string(path.unwrap()).unwrap();
+            let offsets = text.char_indices().map(|(i, _)| i).step_by(7);
+            for offset in offsets {
+                for c in blanks {
+                    let mut input = text.clone();
+                    input.insert(offset, c);
+                    let _ = crate::Model::inner_parse(&input);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn abbreviated_code_reals_can_end_in_a_decimal_point() {
+        use crate::ast::{NmtranExpr, NmtranStatement};
+        let input = "$PROBLEM x\n$PK\nX=1.\nY=(0.)\nIF (X.GT.1.) Z=2.D0\n$THETA 1\n";
+        let model = crate::Model::inner_parse(input).unwrap();
+        let statements = &model.pk.unwrap().statements;
+        let NmtranStatement::Assignment { expr, .. } = &statements[0] else {
+            panic!("expected an assignment, got {:?}", statements[0]);
+        };
+        assert_eq!(*expr, NmtranExpr::Number(1.0));
+        assert_eq!(statements.len(), 3);
+    }
+
+    fn record_kinds(input: &str) -> Vec<NodeKind> {
+        let (cst, _, _) = Parser::new(input).parse().unwrap();
+        cst.children
+            .iter()
+            .filter_map(|c| match c {
+                CstChild::Node(n) => Some(n.kind),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_unmatched_quote_does_not_hide_later_records() {
+        // A verbatim FORTRAN line in $PK with an apostrophe and no closing quote.
+        let input = "$PROBLEM x\n$PK\n\" WRITE(*,*) 'it\nCL=THETA(1)\n$ERROR\nY=F\n$THETA 1\n";
+        assert_eq!(
+            record_kinds(input),
+            [
+                NodeKind::Problem,
+                NodeKind::Pk,
+                NodeKind::ErrorBlock,
+                NodeKind::Theta
+            ]
+        );
+
+        // Quoted values on one line still lower without their quotes.
+        let input = "$PROBLEM x\n$DATA \"my data.csv\" IGNORE=@\n$THETA 1\n";
+        let model = crate::Model::inner_parse(input).unwrap();
+        assert_eq!(model.data.path, "my data.csv");
+    }
+
+    fn omega_params(input: &str) -> Vec<(f64, Option<String>, Option<String>)> {
+        let model = crate::Model::inner_parse(input).unwrap();
+        model
+            .omega_blocks
+            .iter()
+            .flat_map(|b| &b.parameters)
+            .map(|p| (p.value, p.name.clone(), p.comment.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn a_label_names_one_value() {
+        let cl = || Some("CL".to_string());
+        // Every value after a label is kept, and only the first one is named.
+        assert_eq!(
+            omega_params("$PROBLEM x\n$OMEGA CL=0.1 0.2\n"),
+            [(0.1, cl(), None), (0.2, None, None)]
+        );
+        // A comment belongs to the values on its own line.
+        assert_eq!(
+            omega_params("$PROBLEM x\n$OMEGA CL=0.1 ; c1\n 0.2 ; c2\n"),
+            [
+                (0.1, cl(), Some("c1".to_string())),
+                (0.2, None, Some("c2".to_string()))
+            ]
+        );
+        // In a BLOCK, labels name the diagonal and the other values stay in order.
+        let block = omega_params("$PROBLEM x\n$OMEGA BLOCK(2)\nCL=0.1 ; c1\n0.01 V=0.2 ; c2\n");
+        let values: Vec<_> = block.iter().map(|p| p.0).collect();
+        let names: Vec<_> = block.iter().map(|p| p.1.as_deref()).collect();
+        assert_eq!(values, [0.1, 0.01, 0.2]);
+        assert_eq!(names, [Some("CL"), None, Some("V")]);
+    }
+
+    #[test]
+    fn a_lone_dollar_starts_a_record_without_a_name() {
+        // The lines after the `$` no longer become part of $PK.
+        for (input, line) in [
+            ("$PROBLEM x\n$PK\nCL=THETA(1)\n$\nY=F\n$THETA 1\n", 4),
+            ("$PROBLEM x\n$THETA 1\n  $\n", 3),
+            ("$\n$PROBLEM x\n", 1),
+        ] {
+            let err = Parser::new(input).parse().unwrap_err();
+            assert_eq!(err.to_string(), "expected a record name after '$'");
+            assert_eq!(&input[err.span.clone()], "$");
+            assert_eq!(input[..err.span.start].matches('\n').count() + 1, line);
+        }
+        // A `$` inside a line is unchanged.
+        let input = "$PROBLEM cost in $\n$DATA x.csv IGNORE=$\n$THETA 1\n";
+        assert!(Parser::new(input).parse().is_ok());
     }
 
     #[test]

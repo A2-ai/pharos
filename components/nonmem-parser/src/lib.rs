@@ -8,6 +8,7 @@ mod lower;
 mod model;
 mod nmtran;
 mod parser;
+mod record_kind;
 mod types;
 
 pub use ast::{

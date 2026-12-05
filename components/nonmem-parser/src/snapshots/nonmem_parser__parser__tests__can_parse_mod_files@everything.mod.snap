@@ -1029,7 +1029,8 @@ Root
       Equals "="
       Whitespace "  "
       Float "0.01"
-      Whitespace " "
+    Whitespace " "
+    Param
       Float "0.35"
     Whitespace "              "
     Comment "; Label=Value syntax in block"
