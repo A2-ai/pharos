@@ -26,9 +26,13 @@ pub use fs::{FileSystem, Read, RealFileSystem, Stamp};
 /// The server's name, as `initialize` reports it.
 pub const NAME: &str = env!("CARGO_PKG_NAME");
 
-/// The server's version, as `initialize` reports it.
+/// The commit the server was built from, or `unknown`.
+pub const COMMIT: &str = env!("NONMEM_LANGUAGE_SERVER_BUILD_COMMIT");
+
+/// The server's version and commit, such as `0.1.0 (1a2b3c4)`, as `initialize` reports it.
+/// `--version` prints it after [`NAME`].
 pub fn version() -> String {
-    env!("CARGO_PKG_VERSION").to_string()
+    format!("{} ({COMMIT})", env!("CARGO_PKG_VERSION"))
 }
 
 /// How the server behaves beyond what a client asks for.

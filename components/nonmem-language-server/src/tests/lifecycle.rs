@@ -47,7 +47,7 @@ fn initialize_declares_what_the_server_offers() {
     assert!(caps.get("experimental").is_none());
     let info = &client.initialized["serverInfo"];
     assert_eq!(info["name"], "nonmem-language-server");
-    assert!(info["version"].as_str().unwrap().starts_with("0.1.0"));
+    assert_eq!(info["version"], format!("0.1.0 ({})", crate::COMMIT));
     client.shutdown();
 
     let offered = json!({ "general": { "positionEncodings": ["utf-16", "utf-8"] } });
