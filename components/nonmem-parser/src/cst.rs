@@ -59,6 +59,9 @@ pub enum NodeKind {
     Same,
     // standalone keyword: FIX, SAME, CORR, etc.
     Flag,
+    // Text the parser could not read, kept so the tree still holds every token.
+    // Only a recovering parse produces it.
+    Bogus,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -221,6 +224,8 @@ pub enum NmtranNodeKind {
     DoWhile,
     /// Unrecognized statement (fallback)
     Unknown,
+    /// A statement the parser could not read. Only a recovering parse produces it.
+    Bogus,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

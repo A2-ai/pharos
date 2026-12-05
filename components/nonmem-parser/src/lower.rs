@@ -6,7 +6,7 @@ use crate::ast::{
     Subroutines, Table, ThetaParameter, TrueKind,
 };
 use crate::cst::{CstChild, CstNode, NodeKind};
-use crate::errors::Diagnostic;
+use crate::errors::{Diagnostic, LoweringErrorKind, block_label};
 use crate::keywords::{canonicalize_data_option, canonicalize_simulation_option};
 use crate::lexer::{SpannedToken, Token};
 use crate::model::Model;
@@ -360,7 +360,7 @@ impl<'a> Lowerer<'a> {
             .collect::<Vec<_>>()
             .join(" ");
         self.push_error(Diagnostic::lowering(
-            format!("invalid filter: '{text}'"),
+            LoweringErrorKind::InvalidFilter { text },
             error_span,
         ));
         None
@@ -377,7 +377,7 @@ impl<'a> Lowerer<'a> {
         out.trim().to_string()
     }
 
-    fn lower_input(&self, node: &CstNode) -> Vec<InputColumn> {
+    pub(crate) fn lower_input(&self, node: &CstNode) -> Vec<InputColumn> {
         let mut out = vec![];
 
         for (child_idx, child) in node.children.iter().enumerate() {
@@ -469,7 +469,9 @@ impl<'a> Lowerer<'a> {
                                 Err(_) => {
                                     let span = self.tokens[*indices.last().unwrap()].span.clone();
                                     self.push_error(Diagnostic::lowering(
-                                        format!("RECORDS value '{value}' is not a valid integer"),
+                                        LoweringErrorKind::RecordsNotInteger {
+                                            value: value.to_string(),
+                                        },
                                         span,
                                     ));
                                     None
@@ -508,7 +510,7 @@ impl<'a> Lowerer<'a> {
                 first_ignore_idx.unwrap()
             };
             self.push_error(Diagnostic::lowering(
-                "ACCEPT and IGNORE cannot both be specified in $DATA",
+                LoweringErrorKind::AcceptWithIgnore,
                 self.tokens[span_idx].span.clone(),
             ));
         }
@@ -607,15 +609,12 @@ impl<'a> Lowerer<'a> {
                                         .unwrap_or(0)
                                 });
                                 let span = self.tokens[span_idx].span.clone();
-                                let message = if nums.is_empty() {
-                                    "theta requires at least one numeric value".to_string()
+                                let kind = if nums.is_empty() {
+                                    LoweringErrorKind::ThetaWithoutValue
                                 } else {
-                                    format!(
-                                        "expected 1 to 3 numeric values in theta bounds, found {}",
-                                        nums.len()
-                                    )
+                                    LoweringErrorKind::ThetaValueCount { found: nums.len() }
                                 };
-                                self.push_error(Diagnostic::lowering(message, span));
+                                self.push_error(Diagnostic::lowering(kind, span));
                                 continue;
                             }
                         };
@@ -626,7 +625,7 @@ impl<'a> Lowerer<'a> {
                         if lo > init || init > up {
                             let span = self.tokens[init_idx].span.clone();
                             self.push_error(Diagnostic::lowering(
-                                "theta bounds violated: requires lower <= init <= upper",
+                                LoweringErrorKind::ThetaBoundsViolated,
                                 span,
                             ));
                         }
@@ -686,11 +685,10 @@ impl<'a> Lowerer<'a> {
                     .map(|&i| self.tokens[i].span.clone())
                     .unwrap_or_default();
                 self.push_error(Diagnostic::lowering(
-                    format!(
-                        "NAMES count ({}) does not match parameter count ({})",
-                        names.len(),
-                        params.len()
-                    ),
+                    LoweringErrorKind::NamesCountMismatch {
+                        names: names.len(),
+                        parameters: params.len(),
+                    },
                     span,
                 ));
             }
@@ -787,7 +785,7 @@ impl<'a> Lowerer<'a> {
         if diagonals.len() > 1 {
             self.push_error(
                 Diagnostic::lowering(
-                    "duplicate diagonal axis flag: SD and VAR cannot both be specified",
+                    LoweringErrorKind::DuplicateDiagonalScale,
                     self.tokens[diagonals[1].1].span.clone(),
                 )
                 .with_note(
@@ -799,7 +797,7 @@ impl<'a> Lowerer<'a> {
         if off_diagonals.len() > 1 {
             self.push_error(
                 Diagnostic::lowering(
-                    "duplicate off-diagonal axis flag: CORR and COV cannot both be specified",
+                    LoweringErrorKind::DuplicateOffDiagonalScale,
                     self.tokens[off_diagonals[1].1].span.clone(),
                 )
                 .with_note(
@@ -812,7 +810,7 @@ impl<'a> Lowerer<'a> {
             let conflicting: Vec<_> = diagonals.iter().chain(off_diagonals.iter()).collect();
             if !conflicting.is_empty() {
                 let mut diag = Diagnostic::lowering(
-                    "CHOLESKY is mutually exclusive with SD, VAR, CORR, and COV",
+                    LoweringErrorKind::CholeskyWithScale,
                     self.tokens[*idx].span.clone(),
                 );
                 for (_, flag_idx) in &conflicting {
@@ -826,7 +824,7 @@ impl<'a> Lowerer<'a> {
             && let Some((_, idx)) = off_diagonals.first()
         {
             self.push_error(Diagnostic::lowering(
-                "CORR and COV require n >= 2 — BLOCK(1) has no off-diagonal elements",
+                LoweringErrorKind::OffDiagonalScaleOnBlock1,
                 self.tokens[*idx].span.clone(),
             ));
         }
@@ -940,12 +938,12 @@ impl<'a> Lowerer<'a> {
                         .map(|&i| self.tokens[i].span.clone())
                         .unwrap_or_default();
 
-                    let message = if size_token.is_some() {
-                        "BLOCK size must be a positive integer"
+                    let kind = if size_token.is_some() {
+                        LoweringErrorKind::BlockSizeNotPositive
                     } else {
-                        "BLOCK requires a size, e.g. BLOCK(2)"
+                        LoweringErrorKind::BlockSizeMissing
                     };
-                    self.push_error(Diagnostic::lowering(message, span));
+                    self.push_error(Diagnostic::lowering(kind, span));
                     0
                 }
             };
@@ -984,7 +982,9 @@ impl<'a> Lowerer<'a> {
             let span = self.tokens[idx].span.clone();
             let text = self.tokens[idx].text.clone();
             self.push_error(Diagnostic::lowering(
-                format!("invalid SAME count '{text}': expected a positive integer"),
+                LoweringErrorKind::InvalidSameCount {
+                    text: text.to_string(),
+                },
                 span,
             ));
         }
@@ -1016,7 +1016,7 @@ impl<'a> Lowerer<'a> {
                 .map(|&i| self.tokens[i].span.clone())
                 .unwrap_or_default();
             self.push_error(Diagnostic::lowering(
-                "NAMES requires BLOCK — it is not valid on a diagonal $OMEGA/$SIGMA record",
+                LoweringErrorKind::NamesRequireBlock,
                 span,
             ));
         }
@@ -1025,10 +1025,9 @@ impl<'a> Lowerer<'a> {
         for flag in self.find_all_children(node, NodeKind::Flag) {
             if let Some(&idx) = self.non_trivia_children(flag).first() {
                 self.push_error(Diagnostic::lowering(
-                    format!(
-                        "{} must appear inline after a value, not at record level",
-                        self.tokens[idx].text
-                    ),
+                    LoweringErrorKind::FlagNotInline {
+                        flag: self.tokens[idx].text.clone(),
+                    },
                     self.tokens[idx].span.clone(),
                 ));
             }
@@ -1046,19 +1045,17 @@ impl<'a> Lowerer<'a> {
             for (kind, idx) in self.flags_from_node(param) {
                 if matches!(kind, OmegaSigmaFlagKind::OffDiagonal(_)) {
                     self.push_error(Diagnostic::lowering(
-                        format!(
-                            "off-diagonal flag {} is not valid on diagonal $OMEGA/$SIGMA values",
-                            self.tokens[idx].text
-                        ),
+                        LoweringErrorKind::OffDiagonalFlagOnDiagonal {
+                            flag: self.tokens[idx].text.clone(),
+                        },
                         self.tokens[idx].span.clone(),
                     ));
                 } else if kind.to_parametrization().is_some() {
                     if seen_parametrization.is_some() {
                         self.push_error(Diagnostic::lowering(
-                            format!(
-                                "conflicting parametrization flag {}: only one of CHOLESKY, SD, or VAR may be specified per value",
-                                self.tokens[idx].text
-                            ),
+                            LoweringErrorKind::ConflictingParametrization {
+                                flag: self.tokens[idx].text.clone(),
+                            },
                             self.tokens[idx].span.clone(),
                         ));
                     } else {
@@ -1236,7 +1233,7 @@ impl<'a> Lowerer<'a> {
                     })
                     .unwrap_or_default();
                 self.push_error(Diagnostic::lowering(
-                    "parametrization flags inside parentheses are not valid in a BLOCK record",
+                    LoweringErrorKind::ParametrizationInParensInBlock,
                     span,
                 ));
                 continue;
@@ -1342,10 +1339,9 @@ impl<'a> Lowerer<'a> {
                     .map(|&i| self.tokens[i].span.clone())
                     .unwrap_or_default();
                 self.push_error(Diagnostic::lowering(
-                    format!(
-                        "VALUES requires exactly 2 values (diagonal, off-diagonal), found {}",
-                        values_nums.len()
-                    ),
+                    LoweringErrorKind::ValuesCount {
+                        found: values_nums.len(),
+                    },
                     span,
                 ));
             }
@@ -1356,10 +1352,11 @@ impl<'a> Lowerer<'a> {
                 .map(|&i| self.tokens[i].span.clone())
                 .unwrap_or_default();
             self.push_error(Diagnostic::lowering(
-                format!(
-                    "BLOCK({size}) expects {expected} lower-triangle values, found {}",
-                    parameters.len()
-                ),
+                LoweringErrorKind::BlockValueCount {
+                    size: size as u64,
+                    expected,
+                    found: parameters.len(),
+                },
                 span,
             ));
         }
@@ -1393,7 +1390,7 @@ impl<'a> Lowerer<'a> {
                         let span = self.tokens[idx].span.clone();
                         let text = &self.tokens[idx].text;
                         self.push_error(Diagnostic::lowering(
-                            format!("{text} is not allowed on a SAME block"),
+                            LoweringErrorKind::FlagOnSame { flag: text.clone() },
                             span,
                         ));
                     }
@@ -1414,7 +1411,7 @@ impl<'a> Lowerer<'a> {
                         })
                         .unwrap_or_default();
                     self.push_error(Diagnostic::lowering(
-                        "SAME block cannot contain parameter values",
+                        LoweringErrorKind::SameWithValues,
                         span,
                     ));
                 }
@@ -1514,9 +1511,7 @@ impl<'a> Lowerer<'a> {
         if int_indices.len() > 2 {
             let n = int_indices.len();
             self.push_error(Diagnostic::lowering(
-                format!(
-                    "seed group allows at most 2 seed values (seed1 and optional seed2), found {n}"
-                ),
+                LoweringErrorKind::SeedGroupTooManyValues { found: n },
                 self.tokens[int_indices[2]].span.clone(),
             ));
         }
@@ -1529,10 +1524,7 @@ impl<'a> Lowerer<'a> {
                 .or_else(|| toks.first().copied())
                 .map(|i| self.tokens[i].span.clone())
                 .unwrap_or_default();
-            self.push_error(Diagnostic::lowering(
-                "seed group requires an integer seed1",
-                span,
-            ));
+            self.push_error(Diagnostic::lowering(LoweringErrorKind::SeedMissing, span));
             return SeedGroup::default();
         }
 
@@ -1548,7 +1540,7 @@ impl<'a> Lowerer<'a> {
         {
             let seed2_idx = int_indices[1];
             self.push_error(Diagnostic::lowering(
-                "seed2 must be 0 or omitted when seed1 is -1",
+                LoweringErrorKind::Seed2WithNegativeSeed1,
                 self.tokens[seed2_idx].span.clone(),
             ));
         }
@@ -1562,9 +1554,7 @@ impl<'a> Lowerer<'a> {
         {
             let dist_name = self.tokens[idx].text.to_uppercase();
             self.push_error(Diagnostic::lowering(
-                format!(
-                    "first $SIMULATION seed group's distribution must be NORMAL, found {dist_name}"
-                ),
+                LoweringErrorKind::FirstSourceDistribution { found: dist_name },
                 self.tokens[idx].span.clone(),
             ));
         }
@@ -1584,9 +1574,9 @@ impl<'a> Lowerer<'a> {
             Ok(v) if v >= 0 => Some(v),
             _ => {
                 self.push_error(Diagnostic::lowering(
-                    format!(
-                        "seed value '{text}' is out of range: must be -1 or an integer in [0, 2147483647]"
-                    ),
+                    LoweringErrorKind::SeedOutOfRange {
+                        text: text.to_string(),
+                    },
                     self.tokens[idx].span.clone(),
                 ));
                 None
@@ -1618,7 +1608,9 @@ impl<'a> Lowerer<'a> {
             };
             if distribution.is_some() {
                 self.push_error(Diagnostic::lowering(
-                    format!("seed group already has a distribution; duplicate: {upper}"),
+                    LoweringErrorKind::DuplicateDistribution {
+                        found: upper.to_string(),
+                    },
                     self.tokens[i].span.clone(),
                 ));
                 continue;
@@ -1690,7 +1682,7 @@ impl<'a> Lowerer<'a> {
             let span = self.tokens[paren_indices[10]].span.clone();
             let n = sim.seeds.len();
             self.push_error(Diagnostic::lowering(
-                format!("$SIMULATION allows at most 10 random-number sources, found {n}"),
+                LoweringErrorKind::TooManySources { found: n },
                 span,
             ));
         }
@@ -1710,7 +1702,7 @@ impl<'a> Lowerer<'a> {
                     .map(|i| self.tokens[i].span.clone())
                     .unwrap_or_default();
                 self.push_error(Diagnostic::lowering(
-                    "OMITTED cannot be used with other $SIMULATION options",
+                    LoweringErrorKind::OmittedWithOthers,
                     span,
                 ));
             }
@@ -1722,10 +1714,7 @@ impl<'a> Lowerer<'a> {
                 .first()
                 .map(|&i| self.tokens[i].span.clone())
                 .unwrap_or_default();
-            self.push_error(Diagnostic::lowering(
-                "$SIMULATION requires a random-number source: specify at least one (seed) group, e.g. $SIMULATION (1)",
-                span,
-            ));
+            self.push_error(Diagnostic::lowering(LoweringErrorKind::MissingSource, span));
         }
 
         sim
@@ -1755,14 +1744,16 @@ impl<'a> Lowerer<'a> {
             }
             "CLOCKSEED" => {
                 self.push_error(Diagnostic::lowering(
-                    "CLOCKSEED requires a value of 0 or 1",
+                    LoweringErrorKind::ClockseedMissing,
                     self.tokens[key_idx].span.clone(),
                 ));
             }
             "SUBPROBLEMS" | "BOOTSTRAP" | "SOURCE_EPS" | "TTDF" | "TRUE" | "STRAT" | "STRATF"
             | "RANMETHOD" | "PARAFILE" => {
                 self.push_error(Diagnostic::lowering(
-                    format!("$SIMULATION option {key} requires a value"),
+                    LoweringErrorKind::OptionRequiresValue {
+                        option: key.to_string(),
+                    },
                     self.tokens[key_idx].span.clone(),
                 ));
             }
@@ -1785,7 +1776,9 @@ impl<'a> Lowerer<'a> {
             | "NOPREDICTION" | "NOREWIND" | "REWIND" | "SUPRESET" | "NOSUPRESET" | "REPLACE"
             | "NOREPLACE" => {
                 self.push_error(Diagnostic::lowering(
-                    format!("$SIMULATION option {key} does not take a value"),
+                    LoweringErrorKind::OptionTakesNoValue {
+                        option: key.to_string(),
+                    },
                     val_span,
                 ));
             }
@@ -1793,7 +1786,9 @@ impl<'a> Lowerer<'a> {
                 "0" => sim.clockseed = Some(false),
                 "1" => sim.clockseed = Some(true),
                 _ => self.push_error(Diagnostic::lowering(
-                    format!("CLOCKSEED must be 0 or 1, found '{value}'"),
+                    LoweringErrorKind::ClockseedValue {
+                        value: value.to_string(),
+                    },
                     val_span,
                 )),
             },
@@ -1812,7 +1807,9 @@ impl<'a> Lowerer<'a> {
             "TRUE" => match TrueKind::from_str(value) {
                 Ok(k) => sim.true_kind = Some(k),
                 Err(()) => self.push_error(Diagnostic::lowering(
-                    format!("TRUE must be INITIAL, FINAL, or PRIOR, found '{value}'"),
+                    LoweringErrorKind::TrueValue {
+                        value: value.to_string(),
+                    },
                     val_span,
                 )),
             },
@@ -1835,7 +1832,10 @@ impl<'a> Lowerer<'a> {
         match value.parse::<i32>() {
             Ok(n) => *field = Some(n),
             Err(_) => self.push_error(Diagnostic::lowering(
-                format!("{key} requires an integer value, found '{value}'"),
+                LoweringErrorKind::IntegerRequired {
+                    option: key.to_string(),
+                    value: value.to_string(),
+                },
                 val_span,
             )),
         }
@@ -1975,7 +1975,10 @@ impl<'a> Lowerer<'a> {
                     .first()
                     .map(|&i| self.tokens[i].span.clone())
                     .unwrap_or_default();
-                self.push_error(Diagnostic::lowering("missing code block", span));
+                self.push_error(Diagnostic::lowering(
+                    LoweringErrorKind::MissingCodeBlock,
+                    span,
+                ));
                 None
             }
         }
@@ -2103,7 +2106,7 @@ impl<'a> Lowerer<'a> {
         };
 
         self.push_error(Diagnostic::lowering(
-            "NONPARAMETRIC distribution requires a $MSFI record",
+            LoweringErrorKind::NonparametricWithoutMsfi,
             span,
         ));
     }
@@ -2144,7 +2147,7 @@ impl<'a> Lowerer<'a> {
 
         for (os, es) in conflicts {
             self.push_error(
-                Diagnostic::lowering("$SIMULATION ONLYSIM is incompatible with $ESTIMATION", os)
+                Diagnostic::lowering(LoweringErrorKind::OnlysimWithEstimation, os)
                     .with_note("$ESTIMATION record here", es),
             );
         }
@@ -2202,7 +2205,7 @@ impl<'a> Lowerer<'a> {
                 if self.tokens[i].token == Token::Int {
                     if self.tokens[i].text == "-1" {
                         self.push_error(Diagnostic::lowering(
-                            "seed1 may not be -1 on the first $PROBLEM",
+                            LoweringErrorKind::NegativeSeed1OnFirstProblem,
                             self.tokens[i].span.clone(),
                         ));
                     }
@@ -2248,13 +2251,9 @@ impl<'a> Lowerer<'a> {
                 // size == 0 is a sentinel from lower_omega_sigma meaning the
                 // record was `BLOCK SAME` with no `(n)` and no preceding BLOCK
                 // to inherit from. Drop the "(0)" from the message in that case.
-                let block_label = if *size == 0 {
-                    "BLOCK".to_string()
-                } else {
-                    format!("BLOCK({size})")
-                };
+                let block_label = block_label(*size as u64);
                 let mut diag = Diagnostic::lowering(
-                    format!("SAME must immediately follow a {block_label} record"),
+                    LoweringErrorKind::SameWithoutPrecedingBlock { size: *size as u64 },
                     span,
                 );
                 if let Some(prev_span) = prev_span {
