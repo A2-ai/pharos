@@ -3,9 +3,14 @@
 
 pub mod completion;
 mod cursor;
+pub mod folding;
+pub mod hints;
 pub mod hover;
+pub mod links;
 pub mod navigation;
+pub mod outline;
 pub mod signature;
+pub mod tokens;
 
 #[cfg(test)]
 mod completion_tests;

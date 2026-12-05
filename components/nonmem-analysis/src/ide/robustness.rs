@@ -4,7 +4,8 @@
 use std::ops::Range;
 
 use crate::Analysis;
-use crate::ide::navigation;
+use crate::ide::outline::OutlineItem;
+use crate::ide::{folding, hints, links, navigation, outline, tokens};
 
 fn fixtures() -> Vec<(String, String)> {
     let mut out = Vec::new();
@@ -66,7 +67,59 @@ fn every_feature_on_every_fixture_stays_in_bounds() {
                         check(&name, &a, &e.range);
                     }
                 }
+                let grown = folding::selection_ranges(&a, offset);
+                for r in &grown {
+                    check(&name, &a, r);
+                }
+                for w in grown.windows(2) {
+                    assert!(w[1].start <= w[0].start && w[0].end <= w[1].end, "{name}");
+                }
+                for h in hints::inlay_hints(&a, offset..offset + 40) {
+                    check(&name, &a, &(h.offset..h.offset));
+                }
             }
+            whole_document(&name, &a);
         }
+    }
+}
+
+/// The features that answer for the whole text.
+fn whole_document(name: &str, a: &Analysis) {
+    let text = a.text();
+    fn items(name: &str, a: &Analysis, list: &[OutlineItem]) {
+        for i in list {
+            check(name, a, &i.range);
+            check(name, a, &i.selection);
+            assert!(
+                i.range.start <= i.selection.start && i.selection.end <= i.range.end,
+                "{name}: {i:?}"
+            );
+            items(name, a, &i.children);
+        }
+    }
+    items(name, a, &outline::outline(a));
+    for f in folding::folding(a) {
+        check(name, a, &f.range);
+        assert!(text[f.range].contains('\n'), "{name}");
+    }
+    let toks = tokens::semantic_tokens(a);
+    for t in &toks {
+        check(name, a, &t.range);
+        assert!(
+            !t.range.is_empty() && !text[t.range.clone()].contains('\n'),
+            "{name}"
+        );
+        assert!((t.token_type as usize) < tokens::TOKEN_TYPES.len());
+        assert!(t.modifiers < 1 << tokens::TOKEN_MODIFIERS.len());
+    }
+    for w in toks.windows(2) {
+        assert!(w[0].range.end <= w[1].range.start, "{name}");
+    }
+    for h in hints::inlay_hints(a, 0..text.len()) {
+        check(name, a, &(h.offset..h.offset));
+    }
+    for l in links::links(a) {
+        check(name, a, &l.range);
+        assert_eq!(text[l.range], l.path, "{name}");
     }
 }
