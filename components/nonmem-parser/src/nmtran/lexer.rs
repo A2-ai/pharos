@@ -70,6 +70,8 @@ pub enum NmtranToken {
     // Supports Fortran D-exponent (1.5D2) in addition to E-exponent (1.5E2).
     // The dot must be followed by a digit or an exponent so that constructs
     // like `4.AND.X` lex as Int + .AND. + Ident, not Float("4.") + Ident.
+    // A real that ends in its decimal point (`1.`) is joined after lexing,
+    // in `lex_nmtran`, once the dotted operators have taken their dots.
     #[regex(r"[0-9]+\.[0-9]+([EeDd][+-]?[0-9]+)?")]
     #[regex(r"[0-9]+\.[EeDd][+-]?[0-9]+")]
     #[regex(r"\.[0-9]+([EeDd][+-]?[0-9]+)?")]
@@ -193,7 +195,7 @@ pub struct NmtranSpannedToken {
 /// `offset` is the byte offset of `source[0]` in the original full input,
 /// so that all spans are absolute for the model file.
 pub fn lex_nmtran(source: &str, offset: usize) -> Vec<NmtranSpannedToken> {
-    let mut tokens = Vec::new();
+    let mut tokens: Vec<NmtranSpannedToken> = Vec::new();
     for (result, span) in NmtranToken::lexer(source).spanned() {
         let text = source[span.clone()].to_string();
         let absolute_span = (span.start + offset)..(span.end + offset);
@@ -201,6 +203,19 @@ pub fn lex_nmtran(source: &str, offset: usize) -> Vec<NmtranSpannedToken> {
             Ok(token) => token,
             Err(()) => NmtranToken::Unknown,
         };
+        // NM-TRAN reads `1.` as a real. A dot that no dotted operator claimed,
+        // directly after an integer, is that real's decimal point.
+        if token == NmtranToken::Unknown
+            && text == "."
+            && let Some(previous) = tokens.last_mut()
+            && previous.token == NmtranToken::Int
+            && previous.span.end == absolute_span.start
+        {
+            previous.token = NmtranToken::Float;
+            previous.span.end = absolute_span.end;
+            previous.text.push('.');
+            continue;
+        }
         tokens.push(NmtranSpannedToken {
             token,
             span: absolute_span,
@@ -232,6 +247,41 @@ mod tests {
             .map(|(_, s)| *s)
             .collect();
         assert_eq!(nums, vec!["1.5D2", "1.5d2", "3D-1", ".5D+3"]);
+    }
+
+    #[test]
+    fn a_real_can_end_in_its_decimal_point() {
+        use NmtranToken::*;
+        let cases = [
+            ("0.)", vec![(Float, "0."), (RightParen, ")")]),
+            (
+                "X=1.;c",
+                vec![(Ident, "X"), (Equals, "="), (Float, "1."), (Comment, ";c")],
+            ),
+            ("-0.", vec![(Minus, "-"), (Float, "0.")]),
+            ("1.D-2", vec![(Float, "1.D-2")]),
+            // Dotted operators keep their dots.
+            ("4.AND.X", vec![(Int, "4"), (DotAnd, ".AND."), (Ident, "X")]),
+            ("1.lt.X", vec![(Int, "1"), (DotLt, ".lt."), (Ident, "X")]),
+            (
+                "1..LT.X",
+                vec![(Float, "1."), (DotLt, ".LT."), (Ident, "X")],
+            ),
+            // Only a dot touching the integer, and only one.
+            ("1 .", vec![(Int, "1"), (Unknown, ".")]),
+            (
+                "1..)",
+                vec![(Float, "1."), (Unknown, "."), (RightParen, ")")],
+            ),
+        ];
+        for (text, expected) in cases {
+            assert_eq!(token_types(text), expected, "{text}");
+        }
+
+        let tokens = lex_nmtran(" 0.)", 23);
+        assert_eq!(tokens[1].span, 24..26);
+        let text: String = tokens.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(text, " 0.)");
     }
 
     #[test]
