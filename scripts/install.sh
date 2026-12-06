@@ -123,37 +123,50 @@ if [ -n "$glibc_floor" ]; then
     echo "Detected Linux $arch with glibc $glibc"
 fi
 
-# Fetch the latest release data from GitHub API and extract the download URL for the matching asset.
-# PHAROS_RELEASE_API_URL points the script at another release's API response, for testing.
-echo "Fetching download URL for $target..."
+# Find the newest published pharos release: the newest release whose tag is v + a version with no
+# pre-release part. Other tags in this repository, such as nonmem-language-server-v0.2.0, are other tools.
+# PHAROS_RELEASES_URL points the script at another list of releases, for testing.
+echo "Looking for the latest pharos release..."
 log_verbose "=== GITHUB API QUERY ==="
-github_api_url="${PHAROS_RELEASE_API_URL:-https://api.github.com/repos/a2-ai/pharos/releases/latest}"
-log_verbose "Fetching from: $github_api_url"
+releases_url="${PHAROS_RELEASES_URL:-https://api.github.com/repos/a2-ai/pharos/releases?per_page=50}"
+log_verbose "Fetching from: $releases_url"
 
-if ! github_response=$(curl -fsSL "$github_api_url"); then
-    echo "Error: Failed to query the latest published GitHub release." >&2
+if ! github_response=$(curl -fsSL "$releases_url"); then
+    echo "Error: Failed to query the GitHub releases of pharos." >&2
     exit 1
 fi
 
 log_verbose "GitHub API response length: $(echo "$github_response" | wc -c) characters"
 
+tag=$(
+    printf '%s\n' "$github_response" |
+        sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p' |
+        grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' |
+        head -n 1 || true
+)
+if [ -z "$tag" ]; then
+    echo "Error: Could not find a published pharos release (a tag like v1.2.3) on GitHub." >&2
+    exit 1
+fi
+echo "Latest pharos release: $tag"
+
 if [ "$VERBOSE" = true ]; then
-    log_verbose "Available assets in release:"
-    list_release_asset_urls "$github_response" | while read -r url; do
+    log_verbose "Assets of $tag:"
+    list_release_asset_urls "$github_response" | grep -F "/download/$tag/" | while read -r url; do
         log_verbose "  - $(basename "$url")"
-    done
+    done || true
 fi
 
 asset_url=$(
     list_release_asset_urls "$github_response" |
-        sed -n "\#/pharos-v[^/]*-${target}\.tar\.gz\$#p" |
+        sed -n "\#/download/${tag}/pharos-v[^/]*-${target}\.tar\.gz\$#p" |
         head -n 1
 )
 log_verbose "Searching for pattern: pharos-v*-${target}.tar.gz"
 if [ -z "$asset_url" ] && [ -n "$legacy_suffix" ]; then
     asset_url=$(
         list_release_asset_urls "$github_response" |
-            sed -n "\#/pharos_[^/]*_${legacy_suffix}\.tar\.gz\$#p" |
+            sed -n "\#/download/${tag}/pharos_[^/]*_${legacy_suffix}\.tar\.gz\$#p" |
             head -n 1
     )
     log_verbose "Searching for the older name: pharos_*_${legacy_suffix}.tar.gz"
@@ -162,8 +175,8 @@ log_verbose "Found asset URL: $asset_url"
 
 # Check if URL was found
 if [ -z "$asset_url" ]; then
-    echo "Error: Could not find a pharos release asset for your system ($target) on GitHub." >&2
-    echo "Please check available assets at https://github.com/a2-ai/pharos/releases/latest" >&2
+    echo "Error: Could not find a pharos release asset for your system ($target) in $tag on GitHub." >&2
+    echo "Please check available assets at https://github.com/a2-ai/pharos/releases/tag/$tag" >&2
     echo "Release archives are named pharos-v<version>-<target>.tar.gz, for these targets:" >&2
     echo "  - x86_64-unknown-linux-gnu" >&2
     echo "  - aarch64-unknown-linux-gnu" >&2

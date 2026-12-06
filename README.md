@@ -22,9 +22,10 @@ pharos --version
 ```
 
 Releases are built for Linux x86_64 (glibc 2.28 or later: RHEL 8, Ubuntu 20.04, Debian 10 and later), Linux arm64
-(glibc 2.34 or later: RHEL 9, Ubuntu 22.04, Debian 12 and later) and macOS on Apple silicon (macOS 11 or later). Each
-release also holds the NONMEM language server, `nonmem-language-server`, as its own archive, and `checksums.txt`.
-Every archive has a build-provenance attestation:
+(glibc 2.34 or later: RHEL 9, Ubuntu 22.04, Debian 12 and later) and macOS on Apple silicon (macOS 11 or later), as
+`pharos-vVERSION-TARGET.tar.gz` with `checksums.txt`, on tags `vX.Y.Z`. The NONMEM language server,
+`nonmem-language-server`, is versioned and released on its own, for the same targets, on tags
+`nonmem-language-server-vX.Y.Z`. Every archive has a build-provenance attestation:
 
 ```bash
 gh attestation verify pharos-v0.9.0-x86_64-unknown-linux-gnu.tar.gz --repo A2-ai/pharos \

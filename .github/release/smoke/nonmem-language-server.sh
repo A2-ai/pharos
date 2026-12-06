@@ -1,6 +1,7 @@
 #!/bin/sh
 # Release smoke test for `nonmem-language-server`, run by the shared release workflow on every build machine and again
-# in a clean image: sh nonmem-language-server.sh PATH_TO_BINARY, from an empty directory, with FIXTURES set.
+# in a clean image: sh nonmem-language-server.sh PATH_TO_BINARY, from an empty directory, with VERSION and FIXTURES
+# set.
 # It runs one Language Server Protocol session over stdin and stdout, the way an editor starts the server: initialize,
 # open a control stream, ask for its document symbols, shut down and exit.
 set -eu
@@ -16,8 +17,8 @@ fail() {
 # The server's version is its own crate version plus the commit it was built from.
 got=$("$bin" --version)
 case $got in
-"nonmem-language-server "[0-9]*.[0-9]*.[0-9]*" ("[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*")") ;;
-*) fail "--version printed '$got', want 'nonmem-language-server X.Y.Z (COMMIT)'" ;;
+"nonmem-language-server $VERSION ("[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*")") ;;
+*) fail "--version printed '$got', want 'nonmem-language-server $VERSION (COMMIT)'" ;;
 esac
 
 # One LSP message: a Content-Length header in bytes, then the JSON body.

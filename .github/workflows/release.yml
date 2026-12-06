@@ -1,21 +1,21 @@
 name: Release
 
-# Pushing a tag vX.Y.Z builds, checks and publishes a draft release. A manual run (workflow_dispatch) does everything
-# except attesting and publishing, on whatever branch or tag it is started from, and keeps the archives as the run's
-# `rust-release-dist` artifact.
+# Releases pharos. Pushing a tag vX.Y.Z (the version of the pharos package) builds, checks and publishes a draft
+# release. A manual run (workflow_dispatch) does everything except attesting and publishing, on whatever branch or tag
+# it is started from, and keeps the archives as the run's `rust-release-dist` artifact.
+#
+# The NONMEM language server is versioned and released on its own, on tags nonmem-language-server-vX.Y.Z, by
+# release-nonmem-language-server.yml.
 #
 # The work is done by the shared Rust release workflow; see its documentation for every input:
 # https://github.com/A2-ai/release-workflows/blob/main/rust/README.md
 #
-# Each release holds one archive per binary and target, NAME-vVERSION-TARGET.tar.gz:
-#   pharos-v0.9.0-x86_64-unknown-linux-gnu.tar.gz                  (glibc 2.28: RHEL 8 and later)
-#   pharos-v0.9.0-aarch64-unknown-linux-gnu.tar.gz                 (glibc 2.34: RHEL 9 and later)
-#   pharos-v0.9.0-aarch64-apple-darwin.tar.gz                      (macOS 11 and later)
-#   nonmem-language-server-v0.9.0-<the same targets>.tar.gz
-# plus checksums.txt, and a build-provenance attestation for every archive.
-#
-# Each binary is run on its build machine, and the Linux ones again in a clean AlmaLinux image, through
-# .github/release/smoke/NAME.sh.
+# A release holds pharos-vVERSION-TARGET.tar.gz for
+#   x86_64-unknown-linux-gnu    (glibc 2.28: RHEL 8 and later)
+#   aarch64-unknown-linux-gnu   (glibc 2.34: RHEL 9 and later)
+#   aarch64-apple-darwin        (macOS 11 and later)
+# plus checksums.txt, and a build-provenance attestation for every archive. The binary is run on its build machine,
+# and the Linux ones again in a clean AlmaLinux image, through .github/release/smoke/pharos.sh.
 on:
   push:
     tags: ["v*.*.*"]
@@ -30,14 +30,11 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: A2-ai/release-workflows/.github/workflows/rust-release.yml@c7526f6d74fd8f2ac547402bcf2533338f228c8d # v0.1.1
+    uses: A2-ai/release-workflows/.github/workflows/rust-release.yml@385d7d46adf53e67ce742d11296c28eebef2aa29 # v0.2.0
     with:
-      bins: pharos nonmem-language-server
+      bins: pharos
       version-package: pharos
-      # The language server is its own workspace member, so build the workspace.
+      # Runs every workspace member's tests before a release.
       cargo-args: --workspace
       targets: x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin
-      # pharos prints `pharos VERSION` and the server `nonmem-language-server SERVER_VERSION (COMMIT)`, so the smoke
-      # scripts check each one's --version instead.
-      version-check: none
       draft: true
