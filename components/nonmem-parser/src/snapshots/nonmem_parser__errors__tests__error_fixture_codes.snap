@@ -1,0 +1,51 @@
+---
+source: components/nonmem-parser/src/errors.rs
+expression: "lines.join(\"\\n\")"
+---
+data_accept_and_ignore.mod: data/accept-and-ignore
+data_ignore_unclosed_paren.mod: syntax/unexpected-end
+data_missing_filename.mod: syntax/missing-data-file
+data_null_missing_value.mod: syntax/unexpected-end
+data_records_not_int.mod: data/records-not-integer
+data_unknown_option.mod: syntax/unknown-data-option
+est_missing_value.mod: syntax/unexpected-end
+input_invalid_label.mod: syntax/invalid-label
+input_invalid_token.mod: syntax/unexpected-token
+input_missing_alias.mod: syntax/unexpected-end
+names_unexpected_token.mod: syntax/unexpected-token
+omega_block_missing_rparen.mod: syntax/unexpected-end
+omega_block_same_no_parens_no_prior.mod: matrix/same-without-block
+omega_conflicting_flags.mod: matrix/duplicate-diagonal-scale, matrix/duplicate-off-diagonal-scale, matrix/cholesky-with-scale
+omega_parens_non_numeric.mod: syntax/unexpected-token
+omega_same_no_block.mod: matrix/same-without-block
+omega_same_no_preceding_block.mod: matrix/same-without-block
+omega_same_with_values.mod: matrix/same-with-values
+sim_bare_bootstrap.mod: simulation/option-requires-value
+sim_bare_subproblems.mod: simulation/option-requires-value
+sim_bare_true.mod: simulation/option-requires-value
+sim_bootstrap_non_integer.mod: simulation/integer-required
+sim_clockseed_bad.mod: simulation/clockseed-value
+sim_clockseed_bare.mod: simulation/clockseed-missing
+sim_float_seed.mod: simulation/seed-missing
+sim_missing_seed.mod: simulation/missing-source
+sim_nonparametric_first_source.mod: simulation/first-distribution, simulation/nonparametric-without-msfi
+sim_omitted_with_other.mod: simulation/omitted-with-others
+sim_onlysim_with_est.mod: simulation/onlysim-with-estimation
+sim_onlysim_with_value.mod: simulation/option-takes-no-value
+sim_seed1_minus_one_first_problem.mod: simulation/negative-seed1-on-first-problem
+sim_seed2_nonzero_with_seed1_neg_one.mod: simulation/seed2-with-negative-seed1, simulation/negative-seed1-on-first-problem
+sim_seed_negative.mod: simulation/seed-range
+sim_seed_too_large.mod: simulation/seed-range
+sim_subproblems_non_integer.mod: simulation/integer-required
+sim_three_seed_values.mod: simulation/seed-count
+sim_too_many_sources.mod: simulation/source-count
+sim_true_invalid.mod: simulation/true-value
+sim_two_distributions.mod: simulation/duplicate-distribution
+sim_uniform_first_source.mod: simulation/first-distribution
+theta_bounds_violated.mod: theta/bounds
+theta_named_missing_value.mod: syntax/unexpected-end
+theta_names_mismatch.mod: theta/names-count
+theta_parens_non_numeric.mod: syntax/unexpected-token
+theta_too_many_bounds.mod: theta/value-count
+theta_unexpected_token.mod: syntax/unexpected-token
+top_level_junk.mod: syntax/expected-record
