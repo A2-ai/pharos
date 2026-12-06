@@ -25,7 +25,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: A2-ai/release-workflows/.github/workflows/rust-release.yml@385d7d46adf53e67ce742d11296c28eebef2aa29 # v0.2.0
+    uses: A2-ai/release-workflows/.github/workflows/rust-release.yml@b347ee2fefd020db651b48f7a627e3e8b9051242 # v0.2.1
     with:
       bins: nonmem-language-server
       version-package: nonmem-language-server
