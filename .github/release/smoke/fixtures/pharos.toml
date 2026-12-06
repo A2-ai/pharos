@@ -1,0 +1,16 @@
+[nonmem]
+clean_level = 1
+default_version = "nm760"
+files_to_copy = ["*.mod"]
+
+[nonmem.options]
+prsame = false
+prcompile = false
+prdefault = false
+tprdefault = false
+background = false
+nobuild = false
+maxlim = 2
+
+[nonmem.versions]
+nm760 = "/opt/nonmem/nm760"

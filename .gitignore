@@ -15,6 +15,9 @@ lefthook.yaml
 !components/nonmem/test_data/**/pharos_config.json
 !components/nonmem/test_data/**/pharos_end.json
 !components/nonmem/test_data/**/pharos_start.json
+# The release smoke test's fixtures (.github/release/smoke).
+!.github/release/smoke/fixtures/**/pharos.toml
+!.github/release/smoke/fixtures/**/pharos_start.json
 
 .sge-logs
 .slurm-logs

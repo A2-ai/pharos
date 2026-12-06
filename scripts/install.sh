@@ -69,29 +69,65 @@ fi
 
 log_verbose "Final architecture: $arch"
 
-# Determine the appropriate release asset based on OS
+# Determine the appropriate release asset based on OS and architecture.
+# Releases name archives pharos-vVERSION-TARGET.tar.gz. Releases before that shipped only
+# pharos_VERSION_linux_amd64.tar.gz, which is still accepted for x86_64 Linux.
 log_verbose "=== TARGET SELECTION ==="
 
-if [ "$os" != "linux" ]; then
-    echo "Unsupported OS: $os. The current installer only supports Linux releases." >&2
-    exit 1
+glibc_version() {
+    version=$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}' || true)
+    if [ -z "$version" ]; then
+        version=$(ldd --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+$' || true)
+    fi
+    echo "$version"
+}
+
+# Returns 0 if version $1 >= $2
+version_at_least() {
+    [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n 1)" = "$2" ]
+}
+
+legacy_suffix=""
+case "$os/$arch" in
+    linux/x86_64)
+        target="x86_64-unknown-linux-gnu"
+        glibc_floor="2.28"
+        legacy_suffix="linux_amd64"
+        ;;
+    linux/aarch64)
+        target="aarch64-unknown-linux-gnu"
+        glibc_floor="2.34"
+        ;;
+    darwin/aarch64)
+        target="aarch64-apple-darwin"
+        glibc_floor=""
+        ;;
+    *)
+        echo "Unsupported system: $os $arch. pharos is released for Linux x86_64, Linux arm64 and macOS on Apple silicon." >&2
+        exit 1
+        ;;
+esac
+log_verbose "Selected target: $target"
+
+if [ -n "$glibc_floor" ]; then
+    glibc=$(glibc_version)
+    log_verbose "glibc version: ${glibc:-not found}, needed: $glibc_floor"
+    if [ -z "$glibc" ]; then
+        echo "Error: could not find glibc. The Linux builds of pharos need glibc $glibc_floor or later." >&2
+        exit 1
+    fi
+    if ! version_at_least "$glibc" "$glibc_floor"; then
+        echo "Error: this system has glibc $glibc, but pharos for $arch Linux needs glibc $glibc_floor or later." >&2
+        exit 1
+    fi
+    echo "Detected Linux $arch with glibc $glibc"
 fi
 
-if [ "$arch" = "x86_64" ]; then
-    asset_suffix="linux_amd64"
-    echo "Detected Linux x86_64, using linux_amd64 release asset"
-    log_verbose "Linux x86_64 detected, selected asset suffix: $asset_suffix"
-else
-    echo "Unsupported architecture: $arch. The current installer only supports x86_64 Linux releases." >&2
-    exit 1
-fi
-
-log_verbose "Final asset suffix: $asset_suffix"
-
-# Fetch the latest release data from GitHub API and extract the download URL for the matching asset
-echo "Fetching download URL for $asset_suffix..."
+# Fetch the latest release data from GitHub API and extract the download URL for the matching asset.
+# PHAROS_RELEASE_API_URL points the script at another release's API response, for testing.
+echo "Fetching download URL for $target..."
 log_verbose "=== GITHUB API QUERY ==="
-github_api_url="https://api.github.com/repos/a2-ai/pharos/releases/latest"
+github_api_url="${PHAROS_RELEASE_API_URL:-https://api.github.com/repos/a2-ai/pharos/releases/latest}"
 log_verbose "Fetching from: $github_api_url"
 
 if ! github_response=$(curl -fsSL "$github_api_url"); then
@@ -110,28 +146,38 @@ fi
 
 asset_url=$(
     list_release_asset_urls "$github_response" |
-        sed -n "/pharos_.*_${asset_suffix}\.tar\.gz/p" |
+        sed -n "\#/pharos-v[^/]*-${target}\.tar\.gz\$#p" |
         head -n 1
 )
-log_verbose "Searching for pattern: *pharos_*_${asset_suffix}.tar.gz"
+log_verbose "Searching for pattern: pharos-v*-${target}.tar.gz"
+if [ -z "$asset_url" ] && [ -n "$legacy_suffix" ]; then
+    asset_url=$(
+        list_release_asset_urls "$github_response" |
+            sed -n "\#/pharos_[^/]*_${legacy_suffix}\.tar\.gz\$#p" |
+            head -n 1
+    )
+    log_verbose "Searching for the older name: pharos_*_${legacy_suffix}.tar.gz"
+fi
 log_verbose "Found asset URL: $asset_url"
 
 # Check if URL was found
 if [ -z "$asset_url" ]; then
-    echo "Error: Could not find a suitable release asset for your system ($asset_suffix) on GitHub." >&2
+    echo "Error: Could not find a pharos release asset for your system ($target) on GitHub." >&2
     echo "Please check available assets at https://github.com/a2-ai/pharos/releases/latest" >&2
-    echo "Available targets typically include:" >&2
-    echo "  - pharos_<version>_linux_amd64.tar.gz" >&2
-    
+    echo "Release archives are named pharos-v<version>-<target>.tar.gz, for these targets:" >&2
+    echo "  - x86_64-unknown-linux-gnu" >&2
+    echo "  - aarch64-unknown-linux-gnu" >&2
+    echo "  - aarch64-apple-darwin" >&2
+
     if [ "$VERBOSE" = true ]; then
         log_verbose "=== DEBUGGING INFO ==="
-        log_verbose "Asset suffix we searched for: $asset_suffix"
+        log_verbose "Target we searched for: $target"
         log_verbose "All download URLs found in response:"
         list_release_asset_urls "$github_response" | while read -r url; do
             log_verbose "  $url"
         done
     fi
-    
+
     exit 1
 fi
 
