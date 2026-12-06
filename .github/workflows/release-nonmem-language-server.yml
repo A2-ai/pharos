@@ -1,0 +1,37 @@
+name: Release nonmem-language-server
+
+# Releases the NONMEM language server on its own version. Pushing a tag nonmem-language-server-vX.Y.Z (the version in
+# components/nonmem-language-server/Cargo.toml) builds, checks and publishes it. A manual run (workflow_dispatch) does
+# everything except attesting and publishing, and keeps the archives as the run's `rust-release-dist` artifact.
+#
+# Its releases are published (not drafts), so the archives can be downloaded and pinned by checksum, and are not
+# marked latest, so the repository's latest release stays a pharos release. Bump the server's version when it changes,
+# including when the parser or analysis crates it uses change.
+#
+# A release holds nonmem-language-server-vVERSION-TARGET.tar.gz for the same targets as pharos, plus checksums.txt
+# and a build-provenance attestation for every archive. The binary is run on its build machine, and the Linux ones
+# again in a clean AlmaLinux image, through .github/release/smoke/nonmem-language-server.sh.
+on:
+  push:
+    tags: ["nonmem-language-server-v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: A2-ai/release-workflows/.github/workflows/rust-release.yml@385d7d46adf53e67ce742d11296c28eebef2aa29 # v0.2.0
+    with:
+      bins: nonmem-language-server
+      version-package: nonmem-language-server
+      cargo-args: -p nonmem-language-server
+      targets: x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin
+      # `nonmem-language-server VERSION (COMMIT)`
+      version-check: name-version-commit
+      tag-prefix: nonmem-language-server-v
+      make-latest: false
