@@ -1,0 +1,1558 @@
+# PREDPP: ADVAN routines and their compartments, TRANS routines and the parameters each requires, and reserved names.
+
+catalog_version = "1.0.0"
+reference_version = "7.5"
+
+[[advan]]
+number = 1
+name = "ADVAN1"
+family = "analytic-linear"
+model_record = "not-used"
+des_record = "not-used"
+tol_required = false
+description = "One-compartment linear model (IV dosing into central)."
+cite = { source = "viii", at = "ADVAN1, p. 305" }
+
+[[advan.compartment]]
+number = 1
+name = "CENTRAL"
+default_dose = true
+default_observation = true
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 2
+name = "OUTPUT"
+default_dose = false
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = false
+output = true
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+cite = { source = "viii", at = "ADVAN1, p. 305, basic PK parameters with TRANS1" }
+
+[[advan.trans.required]]
+name = "K"
+description = "Elimination rate constant from the central compartment."
+
+[[advan.trans]]
+name = "TRANS2"
+default = false
+notes = ["PREDPP derives K=CL/V."]
+cite = { source = "viii", at = "TRANS2, basic PK parameters for ADVAN1, p. 676" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V"
+description = "Volume of distribution."
+
+[[advan]]
+number = 2
+name = "ADVAN2"
+family = "analytic-linear"
+model_record = "not-used"
+des_record = "not-used"
+tol_required = false
+description = "One-compartment linear model with first-order absorption from a depot."
+cite = { source = "viii", at = "ADVAN2, p. 306" }
+
+[[advan.compartment]]
+number = 1
+name = "DEPOT"
+default_dose = true
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 2
+name = "CENTRAL"
+default_dose = false
+default_observation = true
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 3
+name = "OUTPUT"
+default_dose = false
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = false
+output = true
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+cite = { source = "viii", at = "ADVAN2, p. 306, basic PK parameters with TRANS1" }
+
+[[advan.trans.required]]
+name = "K"
+description = "Elimination rate constant from the central compartment."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan.trans]]
+name = "TRANS2"
+default = false
+notes = ["PREDPP derives K=CL/V; KA is used as given."]
+cite = { source = "viii", at = "TRANS2, basic PK parameters for ADVAN2, p. 676" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V"
+description = "Volume of distribution."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan]]
+number = 3
+name = "ADVAN3"
+family = "analytic-linear"
+model_record = "not-used"
+des_record = "not-used"
+tol_required = false
+description = "Two-compartment linear model (dosing into central)."
+cite = { source = "viii", at = "ADVAN3, p. 307" }
+
+[[advan.compartment]]
+number = 1
+name = "CENTRAL"
+default_dose = true
+default_observation = true
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 2
+name = "PERIPHERAL"
+default_dose = false
+default_observation = false
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 3
+name = "OUTPUT"
+default_dose = false
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = false
+output = true
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+cite = { source = "viii", at = "ADVAN3, p. 307, basic PK parameters with TRANS1" }
+
+[[advan.trans.required]]
+name = "K"
+description = "Elimination rate constant from the central compartment."
+
+[[advan.trans.required]]
+name = "K12"
+description = "Rate constant from central to peripheral."
+
+[[advan.trans.required]]
+name = "K21"
+description = "Rate constant from peripheral to central."
+
+[[advan.trans]]
+name = "TRANS3"
+default = false
+notes = ["PREDPP derives K=CL/V, K12=Q/V and K21=Q/(VSS-V)."]
+cite = { source = "viii", at = "TRANS3, basic PK parameters for ADVAN3, p. 677" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V"
+description = "Central volume."
+
+[[advan.trans.required]]
+name = "Q"
+description = "Intercompartmental clearance."
+
+[[advan.trans.required]]
+name = "VSS"
+description = "Volume of distribution at steady state."
+
+[[advan.trans]]
+name = "TRANS4"
+default = false
+notes = ["PREDPP derives K=CL/V1, K12=Q/V1 and K21=Q/V2."]
+cite = { source = "viii", at = "TRANS4, basic PK parameters for ADVAN3, p. 678" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V1"
+description = "Central volume."
+
+[[advan.trans.required]]
+name = "Q"
+description = "Intercompartmental clearance."
+
+[[advan.trans.required]]
+name = "V2"
+description = "Peripheral volume."
+
+[[advan.trans]]
+name = "TRANS5"
+default = false
+notes = ["Micro-constants are derived from AOB, ALPHA and BETA."]
+cite = { source = "viii", at = "TRANS5, basic PK parameters for ADVAN3, p. 680" }
+
+[[advan.trans.required]]
+name = "AOB"
+description = "Ratio A/B of the macro-constant coefficients."
+
+[[advan.trans.required]]
+name = "ALPHA"
+description = "Faster disposition rate constant (alpha)."
+
+[[advan.trans.required]]
+name = "BETA"
+description = "Slower disposition rate constant (beta)."
+
+[[advan.trans]]
+name = "TRANS6"
+default = false
+notes = ["K21 must lie between ALPHA and BETA; ALPHA and BETA are interchangeable."]
+cite = { source = "viii", at = "TRANS6, basic PK parameters for ADVAN3, p. 681" }
+
+[[advan.trans.required]]
+name = "ALPHA"
+description = "Disposition rate constant alpha."
+
+[[advan.trans.required]]
+name = "BETA"
+description = "Disposition rate constant beta."
+
+[[advan.trans.required]]
+name = "K21"
+description = "Rate constant from peripheral to central."
+
+[[advan]]
+number = 4
+name = "ADVAN4"
+family = "analytic-linear"
+model_record = "not-used"
+des_record = "not-used"
+tol_required = false
+description = "Two-compartment linear model with first-order absorption from a depot."
+cite = { source = "viii", at = "ADVAN4, p. 308" }
+
+[[advan.compartment]]
+number = 1
+name = "DEPOT"
+default_dose = true
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 2
+name = "CENTRAL"
+default_dose = false
+default_observation = true
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 3
+name = "PERIPHERAL"
+default_dose = false
+default_observation = false
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 4
+name = "OUTPUT"
+default_dose = false
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = false
+output = true
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+cite = { source = "viii", at = "ADVAN4, p. 308, basic PK parameters with TRANS1" }
+
+[[advan.trans.required]]
+name = "K"
+description = "Elimination rate constant from the central compartment."
+
+[[advan.trans.required]]
+name = "K23"
+description = "Rate constant from central to peripheral."
+
+[[advan.trans.required]]
+name = "K32"
+description = "Rate constant from peripheral to central."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan.trans]]
+name = "TRANS3"
+default = false
+notes = ["PREDPP derives K=CL/V, K23=Q/V and K32=Q/(VSS-V)."]
+cite = { source = "viii", at = "TRANS3, basic PK parameters for ADVAN4, p. 677" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V"
+description = "Central volume."
+
+[[advan.trans.required]]
+name = "Q"
+description = "Intercompartmental clearance."
+
+[[advan.trans.required]]
+name = "VSS"
+description = "Volume of distribution at steady state."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan.trans]]
+name = "TRANS4"
+default = false
+notes = ["PREDPP derives K=CL/V2, K23=Q/V2 and K32=Q/V3."]
+cite = { source = "viii", at = "TRANS4, basic PK parameters for ADVAN4, p. 678" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V2"
+description = "Central volume."
+
+[[advan.trans.required]]
+name = "Q"
+description = "Intercompartmental clearance."
+
+[[advan.trans.required]]
+name = "V3"
+description = "Peripheral volume."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan.trans]]
+name = "TRANS5"
+default = false
+notes = ["Micro-constants are derived from AOB, ALPHA and BETA."]
+cite = { source = "viii", at = "TRANS5, basic PK parameters for ADVAN4, p. 680" }
+
+[[advan.trans.required]]
+name = "AOB"
+description = "Ratio A/B of the macro-constant coefficients."
+
+[[advan.trans.required]]
+name = "ALPHA"
+description = "Faster disposition rate constant (alpha)."
+
+[[advan.trans.required]]
+name = "BETA"
+description = "Slower disposition rate constant (beta)."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan.trans]]
+name = "TRANS6"
+default = false
+notes = ["K32 must lie between ALPHA and BETA; ALPHA and BETA are interchangeable."]
+cite = { source = "viii", at = "TRANS6, basic PK parameters for ADVAN4, p. 681" }
+
+[[advan.trans.required]]
+name = "ALPHA"
+description = "Disposition rate constant alpha."
+
+[[advan.trans.required]]
+name = "BETA"
+description = "Disposition rate constant beta."
+
+[[advan.trans.required]]
+name = "K32"
+description = "Rate constant from peripheral to central."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan]]
+number = 5
+name = "ADVAN5"
+family = "general-linear"
+model_record = "required"
+des_record = "not-used"
+tol_required = false
+description = "General linear model; compartments and attributes come from $MODEL."
+cite = { source = "viii", at = "ADVAN5 ADVAN7, p. 310" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Basic parameters are the Kmn rate constants actually assigned; no fixed list."]
+cite = { source = "viii", at = "ADVAN5 ADVAN7, TRANS routines that may be used, p. 310" }
+
+[[advan]]
+number = 6
+name = "ADVAN6"
+family = "general-nonlinear"
+model_record = "required"
+des_record = "required"
+tol_required = true
+description = "General nonlinear model; non-stiff ODE solver (Runge-Kutta-Verner)."
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 7
+name = "ADVAN7"
+family = "general-linear"
+model_record = "required"
+des_record = "not-used"
+tol_required = false
+description = "General linear model for real eigenvalues (e.g. mammillary); often faster than ADVAN5."
+cite = { source = "viii", at = "ADVAN5 ADVAN7, p. 310" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Basic parameters are the Kmn rate constants actually assigned; no fixed list."]
+cite = { source = "viii", at = "ADVAN5 ADVAN7, TRANS routines that may be used, p. 310" }
+
+[[advan]]
+number = 8
+name = "ADVAN8"
+family = "general-nonlinear"
+model_record = "required"
+des_record = "required"
+tol_required = true
+description = "General nonlinear model; stiff ODE solver (Gear)."
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 9
+name = "ADVAN9"
+family = "general-dae"
+model_record = "required"
+des_record = "conditional"
+tol_required = true
+description = "General nonlinear model with equilibrium compartments (LSODI, differential-algebraic)."
+cite = { source = "viii", at = "ADVAN9 15, p. 315" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN9 15, p. 315, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 10
+name = "ADVAN10"
+family = "analytic-nonlinear"
+model_record = "not-used"
+des_record = "conditional"
+tol_required = true
+description = "One-compartment model with Michaelis-Menten elimination."
+cite = { source = "viii", at = "ADVAN10, p. 318" }
+
+[[advan.compartment]]
+number = 1
+name = "CENTRAL"
+default_dose = true
+default_observation = true
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 2
+name = "OUTPUT"
+default_dose = false
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = false
+output = true
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+cite = { source = "viii", at = "ADVAN10, p. 318, basic PK parameters with TRANS1" }
+
+[[advan.trans.required]]
+name = "VM"
+description = "Maximum elimination rate."
+
+[[advan.trans.required]]
+name = "KM"
+description = "Michaelis constant."
+
+[[advan]]
+number = 11
+name = "ADVAN11"
+family = "analytic-linear"
+model_record = "not-used"
+des_record = "not-used"
+tol_required = false
+description = "Three-compartment linear model (dosing into central)."
+cite = { source = "viii", at = "ADVAN11, p. 319" }
+
+[[advan.compartment]]
+number = 1
+name = "CENTRAL"
+default_dose = true
+default_observation = true
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 2
+name = "PERIPHERAL1"
+default_dose = false
+default_observation = false
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 3
+name = "PERIPHERAL2"
+default_dose = false
+default_observation = false
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 4
+name = "OUTPUT"
+default_dose = false
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = false
+output = true
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+cite = { source = "viii", at = "ADVAN11, p. 319, basic PK parameters with TRANS1" }
+
+[[advan.trans.required]]
+name = "K"
+description = "Elimination rate constant from the central compartment."
+
+[[advan.trans.required]]
+name = "K12"
+description = "Central to peripheral 1."
+
+[[advan.trans.required]]
+name = "K21"
+description = "Peripheral 1 to central."
+
+[[advan.trans.required]]
+name = "K13"
+description = "Central to peripheral 2."
+
+[[advan.trans.required]]
+name = "K31"
+description = "Peripheral 2 to central."
+
+[[advan.trans]]
+name = "TRANS4"
+default = false
+cite = { source = "viii", at = "TRANS4, basic PK parameters for ADVAN11, p. 678-679" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V1"
+description = "Central volume."
+
+[[advan.trans.required]]
+name = "Q2"
+description = "Intercompartmental clearance, central and peripheral 1."
+
+[[advan.trans.required]]
+name = "V2"
+description = "Peripheral 1 volume."
+
+[[advan.trans.required]]
+name = "Q3"
+description = "Intercompartmental clearance, central and peripheral 2."
+
+[[advan.trans.required]]
+name = "V3"
+description = "Peripheral 2 volume."
+
+[[advan.trans]]
+name = "TRANS6"
+default = false
+notes = ["Rate constants must interleave ALPHA<K..<BETA<K..<GAMMA in some order."]
+cite = { source = "viii", at = "TRANS6, basic PK parameters for ADVAN11, p. 681-682" }
+
+[[advan.trans.required]]
+name = "ALPHA"
+description = "Disposition rate constant alpha."
+
+[[advan.trans.required]]
+name = "BETA"
+description = "Disposition rate constant beta."
+
+[[advan.trans.required]]
+name = "GAMMA"
+description = "Disposition rate constant gamma."
+
+[[advan.trans.required]]
+name = "K21"
+description = "Peripheral 1 to central."
+
+[[advan.trans.required]]
+name = "K31"
+description = "Peripheral 2 to central."
+
+[[advan]]
+number = 12
+name = "ADVAN12"
+family = "analytic-linear"
+model_record = "not-used"
+des_record = "not-used"
+tol_required = false
+description = "Three-compartment linear model with first-order absorption from a depot."
+cite = { source = "viii", at = "ADVAN12, p. 321" }
+
+[[advan.compartment]]
+number = 1
+name = "DEPOT"
+default_dose = true
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 2
+name = "CENTRAL"
+default_dose = false
+default_observation = true
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 3
+name = "PERIPHERAL1"
+default_dose = false
+default_observation = false
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 4
+name = "PERIPHERAL2"
+default_dose = false
+default_observation = false
+initially_on = true
+on_off_allowed = false
+dose_allowed = true
+output = false
+
+[[advan.compartment]]
+number = 5
+name = "OUTPUT"
+default_dose = false
+default_observation = false
+initially_on = false
+on_off_allowed = true
+dose_allowed = false
+output = true
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+cite = { source = "viii", at = "ADVAN12, p. 321, basic PK parameters with TRANS1" }
+
+[[advan.trans.required]]
+name = "K"
+description = "Elimination rate constant from the central compartment."
+
+[[advan.trans.required]]
+name = "K23"
+description = "Central to peripheral 1."
+
+[[advan.trans.required]]
+name = "K32"
+description = "Peripheral 1 to central."
+
+[[advan.trans.required]]
+name = "K24"
+description = "Central to peripheral 2."
+
+[[advan.trans.required]]
+name = "K42"
+description = "Peripheral 2 to central."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan.trans]]
+name = "TRANS4"
+default = false
+cite = { source = "viii", at = "TRANS4, basic PK parameters for ADVAN12, p. 678-679" }
+
+[[advan.trans.required]]
+name = "CL"
+description = "Clearance."
+
+[[advan.trans.required]]
+name = "V2"
+description = "Central volume."
+
+[[advan.trans.required]]
+name = "Q3"
+description = "Intercompartmental clearance, central and peripheral 1."
+
+[[advan.trans.required]]
+name = "V3"
+description = "Peripheral 1 volume."
+
+[[advan.trans.required]]
+name = "Q4"
+description = "Intercompartmental clearance, central and peripheral 2."
+
+[[advan.trans.required]]
+name = "V4"
+description = "Peripheral 2 volume."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan.trans]]
+name = "TRANS6"
+default = false
+notes = ["Rate constants must interleave ALPHA<K..<BETA<K..<GAMMA in some order."]
+cite = { source = "viii", at = "TRANS6, basic PK parameters for ADVAN12, p. 681-682" }
+
+[[advan.trans.required]]
+name = "ALPHA"
+description = "Disposition rate constant alpha."
+
+[[advan.trans.required]]
+name = "BETA"
+description = "Disposition rate constant beta."
+
+[[advan.trans.required]]
+name = "GAMMA"
+description = "Disposition rate constant gamma."
+
+[[advan.trans.required]]
+name = "K32"
+description = "Peripheral 1 to central."
+
+[[advan.trans.required]]
+name = "K42"
+description = "Peripheral 2 to central."
+
+[[advan.trans.required]]
+name = "KA"
+description = "First-order absorption rate constant."
+
+[[advan]]
+number = 13
+name = "ADVAN13"
+family = "general-nonlinear"
+model_record = "required"
+des_record = "required"
+tol_required = true
+description = "General nonlinear model; LSODA with automatic stiff/non-stiff switching."
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 14
+name = "ADVAN14"
+family = "general-nonlinear"
+model_record = "required"
+des_record = "required"
+tol_required = true
+description = "General nonlinear model; CVODES (SUNDIALS) solver with root finding."
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 15
+name = "ADVAN15"
+family = "general-dae"
+model_record = "required"
+des_record = "conditional"
+tol_required = true
+description = "General nonlinear model with equilibrium compartments using IDAS (SUNDIALS)."
+cite = { source = "viii", at = "ADVAN9 15, p. 315" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN9 15, p. 315, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 16
+name = "ADVAN16"
+family = "delay-differential"
+model_record = "required"
+des_record = "required"
+tol_required = true
+description = "Delay differential equation model (RADAR5), no equilibrium compartments."
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 17
+name = "ADVAN17"
+family = "delay-differential-dae"
+model_record = "required"
+des_record = "conditional"
+tol_required = true
+description = "Delay differential equation model with equilibrium compartments (RADAR5)."
+cite = { source = "viii", at = "ADVAN9 15, p. 315" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN9 15, p. 315, explicit and implicit basic PK parameters" }
+
+[[advan]]
+number = 18
+name = "ADVAN18"
+family = "delay-differential"
+model_record = "required"
+des_record = "required"
+tol_required = true
+description = "Delay differential equation model (DDE_SOLVER), no equilibrium compartments."
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312" }
+
+[[advan.trans]]
+name = "TRANS1"
+default = true
+notes = ["Implicit basic parameters work only if $PK precedes the $DES/$AES block that uses them."]
+cite = { source = "viii", at = "ADVAN6 ADVAN8 ADVAN13 ADVAN14 ADVAN16 ADVAN18, p. 312, explicit and implicit basic PK parameters" }
+
+[[trans]]
+name = "TRANS1"
+category = "translator"
+description = "Null translator; basic parameters are the ADVAN's own. Default; usable with every ADVAN."
+cite = { source = "viii", at = "TRANS (OPTION), p. 672" }
+
+[[trans]]
+name = "TRANS2"
+category = "translator"
+description = "CL and V parameterisation for ADVAN1 and ADVAN2."
+cite = { source = "viii", at = "TRANS (OPTION), p. 672" }
+
+[[trans]]
+name = "TRANS3"
+category = "translator"
+description = "CL, V, Q, VSS parameterisation for ADVAN3 and ADVAN4."
+cite = { source = "viii", at = "TRANS (OPTION), p. 672" }
+
+[[trans]]
+name = "TRANS4"
+category = "translator"
+description = "CL, volumes and Q parameterisation for ADVAN3, 4, 11 and 12."
+cite = { source = "viii", at = "TRANS (OPTION), p. 672" }
+
+[[trans]]
+name = "TRANS5"
+category = "translator"
+description = "AOB, ALPHA, BETA parameterisation for ADVAN3 and ADVAN4."
+cite = { source = "viii", at = "TRANS (OPTION), p. 672" }
+
+[[trans]]
+name = "TRANS6"
+category = "translator"
+description = "ALPHA, BETA (GAMMA) plus return rate constants for ADVAN3, 4, 11, 12."
+cite = { source = "viii", at = "TRANS (OPTION), p. 672" }
+
+[[compartment_parameter]]
+name = "Sn"
+pattern = "^S([1-9][0-9]*)$"
+default = "1"
+write = ["PK"]
+description = "Scale for compartment n (any compartment, including output); prediction is amount/Sn."
+notes = ["n runs from 1 to the output compartment number."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "SC"
+default = "1"
+write = ["PK"]
+advans = ["ADVAN1", "ADVAN2", "ADVAN3", "ADVAN4", "ADVAN10", "ADVAN11", "ADVAN12"]
+description = "Alternative name for the scale of the central compartment."
+notes = ["For general ADVANs the guide defines SC only as the central-compartment scale; mapping depends on $MODEL."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "S0"
+default = "1"
+write = ["PK"]
+description = "Alternative name for the scale of the output compartment."
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "Fn"
+pattern = "^F([1-9][0-9]*)$"
+default = "1"
+write = ["PK"]
+description = "Bioavailability fraction for dose compartment n; for n = output number it means the output fraction."
+notes = ["Bioavailability does not apply to steady-state constant infusions."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "F0"
+default = "1"
+write = ["PK"]
+description = "Output fraction: share of eliminated drug that reaches the output compartment."
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "Rn"
+pattern = "^R([1-9][0-9]*)$"
+write = ["PK"]
+description = "Modelled infusion rate for dose compartment n."
+notes = ["Must be computed for the dose compartment when any dose has RATE=-1."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "Dn"
+pattern = "^D([1-9][0-9]*)$"
+write = ["PK"]
+description = "Modelled infusion duration for dose compartment n."
+notes = ["Must be computed for the dose compartment when any dose has RATE=-2."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "ALAGn"
+pattern = "^ALAG([1-9][0-9]*)$"
+default = "0"
+write = ["PK"]
+description = "Absorption lag time for doses into compartment n."
+notes = ["With a steady-state dose the lag should be shorter than II."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113-114" }
+
+[[compartment_parameter]]
+name = "Kmn"
+pattern = "^K([0-9]+)T?([0-9]+)$"
+write = ["PK"]
+advans = ["ADVAN5", "ADVAN7"]
+description = "General linear models: first-order rate constant from compartment m to n (KmTn when ambiguous)."
+notes = ["Km0 is an alternative for Km(output).", "Write KmTn when the digits could split two ways (more than 10 compartments)."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113" }
+
+[[compartment_parameter]]
+name = "P(n)"
+pattern = "^P\\(([0-9]+)\\)$"
+read = ["DES", "AES", "AESINITIAL"]
+write = ["PK"]
+advans = ["ADVAN6", "ADVAN8", "ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15", "ADVAN16", "ADVAN17", "ADVAN18"]
+description = "Explicit basic PK parameter n for general nonlinear models; read as P(n) in $DES/$AES."
+notes = ["P(n) is a forbidden name in $ERROR.", "NPARAMETERS in $MODEL must cover explicit and implicit basic parameters if given."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 113" }
+
+[[compartment_parameter]]
+name = "A_0(n)"
+pattern = "^A_0\\(([0-9]+)\\)$"
+write = ["PK"]
+description = "Initial amount for compartment n, set in a compartment initialization block of $PK."
+notes = ["The output compartment cannot be initialised.", "An unconditional A_0(n)= is wrapped by NM-TRAN in IF (A_0FLG.EQ.1).", "Compartments without an A_0 value start at 0."]
+cite = { source = "viii", at = "COMPARTMENT INITIALIZATION BLOCK, p. 348" }
+
+[[compartment_parameter]]
+name = "A_U(n)"
+pattern = "^A_U\\(([0-9]+)\\)$"
+write = ["PK"]
+description = "Updated amount for compartment n when $PK sets A_UFLG=1 (compartment update block)."
+notes = ["Any A_U(n) not assigned is set to 0, so assign every compartment."]
+cite = { source = "viii", at = "COMPARTMENT UPDATE BLOCK (NM75), p. 352" }
+
+[[reserved]]
+name = "T"
+read = ["DES", "AES", "AESINITIAL"]
+advans = ["ADVAN6", "ADVAN8", "ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15", "ADVAN16", "ADVAN17", "ADVAN18"]
+description = "Integration time; varies continuously over the interval and may exceed its end."
+cite = { source = "viii", at = "$DES, p. 155" }
+
+[[reserved]]
+name = "A(n)"
+pattern = "^A\\(([0-9]+)\\)$"
+read = ["PK", "ERROR", "DES", "AES", "AESINITIAL"]
+write = ["AESINITIAL"]
+description = "Amount in compartment n (state vector); excludes the output compartment in $DES."
+notes = ["In $PK, amounts are as of TSTATE; in $ERROR, as of the event time.", "If A(n) is used, a plain variable named A cannot also be used.", "$AESINITIAL assigns A(n) only for equilibrium compartments."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 116" }
+
+[[reserved]]
+name = "DADT(n)"
+pattern = "^DADT\\(([0-9]+)\\)$"
+write = ["DES"]
+advans = ["ADVAN6", "ADVAN8", "ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15", "ADVAN16", "ADVAN17", "ADVAN18"]
+description = "Time derivative of the amount in compartment n."
+notes = ["At least one DADT(n) must be defined in $DES.", "DADT(n) is a forbidden name in $PK and $ERROR.", "PREDPP adds active infusion rates itself; do not add them to DADT.", "An output-type compartment (INITIALOFF NODOSE) needs its own DADT, unlike the real output compartment.", "The output compartment has no DADT; PREDPP computes it by mass balance.", "Behaviour for a compartment with no DADT assignment is not stated; examples set DADT(n)=0 explicitly."]
+cite = { source = "viii", at = "$DES, p. 155" }
+
+[[reserved]]
+name = "E(n)"
+pattern = "^E\\(([0-9]+)\\)$"
+write = ["AES"]
+advans = ["ADVAN9", "ADVAN15", "ADVAN17"]
+description = "Algebraic residual for equilibrium compartment n; the system solves E(n)=0."
+notes = ["Indices may be omitted (assigned in order) unless E is set conditionally."]
+cite = { source = "viii", at = "$AES, p. 130" }
+
+[[reserved]]
+name = "INIT"
+default = "1"
+write = ["AESINITIAL"]
+advans = ["ADVAN9", "ADVAN15", "ADVAN17"]
+description = "Set to 0 when $AESINITIAL amounts are only approximate (solver refines them); default 1."
+cite = { source = "viii", at = "$AESINITIAL, p. 132" }
+
+[[reserved]]
+name = "F"
+read = ["ERROR"]
+description = "In $ERROR: scaled amount in the observation compartment. In $PRED it has no special meaning."
+cite = { source = "iv", at = "§V.C.6 $ERROR Record, p. 119" }
+
+[[reserved]]
+name = "Y"
+read = ["ERROR", "PRED"]
+write = ["ERROR", "PRED"]
+description = "Model value of the observation (or likelihood for odd-type data); required left-hand quantity."
+notes = ["Y must be assigned in $ERROR (PREDPP) or $PRED."]
+cite = { source = "iv", at = "§IV.A Introduction, p. 71-72" }
+
+[[reserved]]
+name = "THETA(n)"
+pattern = "^THETA\\(([^)]+)\\)$"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "AESINITIAL", "INFN", "MIX"]
+description = "Fixed-effect parameter n (index or symbolic label)."
+cite = { source = "iv", at = "§IV.A Introduction, p. 71" }
+
+[[reserved]]
+name = "ETA(n)"
+pattern = "^ETA\\(([^)]+)\\)$"
+read = ["PK", "ERROR", "PRED"]
+description = "Random effect n (index or symbolic label)."
+notes = ["ETA(n) is forbidden in $DES, $AES and $AESINITIAL."]
+cite = { source = "iv", at = "§IV.A Introduction, p. 71" }
+
+[[reserved]]
+name = "EPS(n)"
+pattern = "^EPS\\(([^)]+)\\)$"
+read = ["ERROR", "PRED"]
+description = "Residual random effect n (index or symbolic label)."
+notes = ["EPS(n) may not be used in $PK, $DES, $AES or $AESINITIAL."]
+cite = { source = "iv", at = "§IV.A Introduction, p. 71" }
+
+[[reserved]]
+name = "ERR(n)"
+pattern = "^ERR\\(([^)]+)\\)$"
+read = ["ERROR", "PRED"]
+description = "Intra-individual effect: same as EPS(n) for population data, ETA(n) for single-subject data."
+cite = { source = "iv", at = "§IV.A Introduction, p. 72" }
+
+[[reserved]]
+name = "ICALL"
+read = ["PK", "ERROR", "PRED", "INFN"]
+description = "Call type: 0/1 init, 2 normal, 3 final, 4 simulation, 5 expectation, 6 raw data average; -1 PRED_IGNORE_DATA."
+notes = ["ICALL cannot be used in $DES or $AES abbreviated code.", "Help lists ICALL in a module readable by DES/AES; Guide IV forbids it in their abbreviated code.", "Code testing ICALL 0, 1 or 3 in $PK/$ERROR is moved to INFN by NM-TRAN."]
+cite = { source = "viii", at = "ICALL, p. 441" }
+
+[[reserved]]
+name = "NEWIND"
+read = ["PK", "ERROR", "PRED"]
+description = "0 first record of data set, 1 first record of a new individual, 2 later records of an individual."
+cite = { source = "viii", at = "NEW INDIVIDUAL INDICATOR: NEWIND, p. 508" }
+
+[[reserved]]
+name = "NEWL2"
+read = ["ERROR", "PRED", "INFN"]
+description = "1 on the first record of an L2 record, otherwise 2."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "MIXNUM"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "INFN"]
+description = "Index of the mixture sub-population being computed (set by NONMEM)."
+cite = { source = "viii", at = "MIXNUM MIXEST MIXP, p. 478" }
+
+[[reserved]]
+name = "MIXEST"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "INFN"]
+description = "Index of the most probable sub-population (meaningful at ICALL=3 and copying passes)."
+cite = { source = "viii", at = "MIXNUM MIXEST MIXP, p. 478" }
+
+[[reserved]]
+name = "MIXP"
+pattern = "^MIXP(\\(([^)]+)\\))?$"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "INFN"]
+write = ["MIX"]
+description = "Mixture probabilities from $MIX; MIXP alone means MIXP(MIXNUM)."
+notes = ["Inside $MIX the probabilities are assigned as the P array."]
+cite = { source = "viii", at = "MIXNUM MIXEST MIXP, p. 478" }
+
+[[reserved]]
+name = "IREP"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "MIX", "INFN"]
+description = "Current simulation replicate number."
+notes = ["Help says use it in initialization/finalization blocks; the module table lists wider access."]
+cite = { source = "viii", at = "SIMULATION: NREP,IREP, p. 630" }
+
+[[reserved]]
+name = "NREP"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "MIX", "INFN"]
+description = "Number of simulation replicates (NSUBPROBLEMS)."
+cite = { source = "viii", at = "SIMULATION: NREP,IREP, p. 630" }
+
+[[reserved]]
+name = "COMACT"
+read = ["PK", "ERROR", "PRED", "DES", "AES"]
+description = "Non-zero during copying passes for tables (1 zero etas, 2 conditional etas, 3 nonparametric)."
+cite = { source = "viii", at = "COMACT,COMSAV, p. 347" }
+
+[[reserved]]
+name = "COM(n)"
+pattern = "^COM\\(([0-9]+)\\)$"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "AESINITIAL", "INFN"]
+write = ["PK", "ERROR", "PRED", "DES", "AES", "AESINITIAL", "INFN"]
+description = "Reserved position n of module NMPRD4 (n up to $ABBR COMRES)."
+notes = ["COM(n) is never treated as a random variable (no eta derivatives)."]
+cite = { source = "iv", at = "§IV.E.3 COM(n), p. 79" }
+
+[[reserved]]
+name = "TSTATE"
+read = ["PK"]
+description = "Time at which the state vector A was last computed."
+cite = { source = "viii", at = "STATE VECTOR TIME: TSTATE, p. 650" }
+
+[[reserved]]
+name = "A_0FLG"
+read = ["PK"]
+description = "1 when $PK may initialise compartments (first record of individual, or reset)."
+cite = { source = "viii", at = "COMPARTMENT INITIALIZATION: A_0FLG, p. 351" }
+
+[[reserved]]
+name = "A_UFLG"
+read = ["PK"]
+write = ["PK"]
+description = "Set to 1 in $PK (at an MTIME) to replace amounts with A_U(n)."
+cite = { source = "viii", at = "COMPARTMENT UPDATE BLOCK (NM75), p. 352" }
+
+[[reserved]]
+name = "I_SS"
+default = "-1"
+read = ["PK"]
+write = ["PK"]
+advans = ["ADVAN6", "ADVAN8", "ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15", "ADVAN16", "ADVAN17", "ADVAN18"]
+description = "Initial steady-state request for general nonlinear models (0 none, 1 reset, 2 sum, 3 estimates)."
+cite = { source = "viii", at = "INITIAL STEADY STATE: I_SS,ISSMOD, p. 457" }
+
+[[reserved]]
+name = "TSCALE"
+default = "1"
+write = ["PK"]
+description = "Time scale multiplying all rate constants; linear models only, ignored by general nonlinear ADVANs."
+cite = { source = "viii", at = "TIME SCALE PARAMETER, p. 662" }
+
+[[reserved]]
+name = "MTIME(i)"
+pattern = "^MTIME\\(([0-9]+)\\)$"
+default = "0"
+read = ["ERROR", "DES", "AES"]
+write = ["PK"]
+description = "Model event time i: PREDPP advances to it and calls PK; i is not a compartment."
+notes = ["At most PCT model event times (SIZES).", "MTIME has no retroactive effect on implied steady-state doses."]
+cite = { source = "viii", at = "MTIME MNEXT MPAST MNOW MTDIFF, p. 496" }
+
+[[reserved]]
+name = "MTDIFF"
+default = "0"
+write = ["PK"]
+description = "Set non-zero in $PK when MTIME values may have changed at this call."
+cite = { source = "viii", at = "MODEL EVENT TIME: MTDIFF, p. 484" }
+
+[[reserved]]
+name = "MNOW"
+read = ["PK", "ERROR", "DES", "AES"]
+description = "i while advancing to MTIME(i), else 0 (read-only)."
+cite = { source = "viii", at = "MTIME MNEXT MPAST MNOW MTDIFF, p. 496" }
+
+[[reserved]]
+name = "MNEXT(i)"
+pattern = "^MNEXT\\(([0-9]+)\\)$"
+read = ["PK", "ERROR", "DES", "AES"]
+description = "1 during the advance to MTIME(i), else 0 (read-only)."
+cite = { source = "viii", at = "MTIME MNEXT MPAST MNOW MTDIFF, p. 496" }
+
+[[reserved]]
+name = "MPAST(i)"
+pattern = "^MPAST\\(([0-9]+)\\)$"
+read = ["PK", "ERROR", "DES", "AES"]
+description = "Becomes 1 after MTIME(i) has been passed (read-only)."
+cite = { source = "viii", at = "MTIME MNEXT MPAST MNOW MTDIFF, p. 496" }
+
+[[reserved]]
+name = "DOSTIM"
+read = ["PK", "DES", "AES"]
+description = "Time of a lagged or additional dose PK is being called for; 0 otherwise (needs CALLFL=-2)."
+notes = ["If DOSTIM is random (eta-dependent ALAG) it must not be used in $DES/$AES."]
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 115-116" }
+
+[[reserved]]
+name = "DOSREC(n)"
+pattern = "^DOSREC\\(([^)]+)\\)$"
+read = ["PK", "DES", "AES"]
+description = "Data item n (or label) of the dose record behind a lagged/additional dose."
+cite = { source = "iv", at = "§V.C.5 $PK Record, p. 116" }
+
+[[reserved]]
+name = "ISFINL"
+read = ["DES", "AES"]
+description = "1 on the final DES/AES call at a time during simulation or copying passes."
+cite = { source = "viii", at = "DES AES: ISFINL, p. 387" }
+
+[[reserved]]
+name = "MXSTEP"
+write = ["PK"]
+advans = ["ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15", "ADVAN16", "ADVAN17", "ADVAN18"]
+description = "Maximum integration steps for ADVAN9 and ADVAN13-18."
+notes = ["Default 10000 for ADVAN13-18; ADVAN9 default is the largest integer."]
+cite = { source = "viii", at = "MXSTEP, p. 504" }
+
+[[reserved]]
+name = "ITASK_"
+write = ["PK", "ERROR"]
+advans = ["ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15"]
+description = "Solver task flag; 4 stops overshoot of the integration interval."
+notes = ["Do not use 2 anywhere, or 3 with ADVAN9/ADVAN13."]
+cite = { source = "viii", at = "STOP TIME,ITASK (NM75), p. 465" }
+
+[[reserved]]
+name = "STOP_TIME"
+write = ["PK", "ERROR"]
+advans = ["ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15"]
+description = "Time past which the solver must not integrate (Tcrit)."
+cite = { source = "viii", at = "STOP TIME,ITASK (NM75), p. 465" }
+
+[[reserved]]
+name = "DES_DER"
+write = ["PK"]
+advans = ["ADVAN6", "ADVAN8", "ADVAN9", "ADVAN13", "ADVAN14", "ADVAN15", "ADVAN16", "ADVAN17", "ADVAN18"]
+description = "Selects analytic (1) or numerical (2) Jacobian for ODE solvers (sets MITER)."
+cite = { source = "viii", at = "DIFF EQ SOLVER SETTINGS, p. 391" }
+
+[[reserved]]
+name = "PASTZERO"
+write = ["DES"]
+advans = ["ADVAN16", "ADVAN17", "ADVAN18"]
+description = "Time at which delay equations switch from history to present (default 0)."
+cite = { source = "viii", at = "PASTZERO(NM75), p. 564-565" }
+
+[[reserved]]
+name = "ADDL_ACTUAL"
+read = ["PK", "ERROR", "DES", "AES"]
+description = "Number of additional doses actually used with a negative ADDL (empirical steady state)."
+cite = { source = "intro", at = "I.23 Empirical Method of Achieving Steady State (NM75), p. 107" }
+
+[[reserved]]
+name = "ADDL_TIME"
+read = ["PK", "ERROR", "DES", "AES"]
+description = "Adjusted record time with empirical steady state; T, TSTATE, MTIME refer to it."
+notes = ["Readable in $PK, $ERROR, $DES and $AES per intro7."]
+cite = { source = "intro", at = "I.23 Empirical Method of Achieving Steady State (NM75), p. 107" }
+
+[[reserved]]
+name = "ADDL_TIMEDIFF"
+read = ["PK", "ERROR", "DES", "AES"]
+description = "TIME minus ADDL_TIME with empirical steady state."
+cite = { source = "intro", at = "I.23 Empirical Method of Achieving Steady State (NM75), p. 107" }
+
+[[reserved]]
+name = "MU_n"
+pattern = "^MU_([A-Za-z0-9_]+)$"
+write = ["PK", "PRED"]
+description = "MU-referencing variable linking THETAs to ETA(n); write as MU_n or MU_<eta label>."
+notes = ["MU_x must pair with ETA(x) of the same index or label."]
+cite = { source = "viii", at = "MU MODEL, p. 499" }
+
+[[reserved]]
+name = "YLO"
+write = ["ERROR", "PRED"]
+description = "Lower limit for a truncated observation interval."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "YUP"
+write = ["ERROR", "PRED"]
+description = "Upper limit for a truncated observation interval."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "CTLO"
+write = ["ERROR", "PRED"]
+description = "Lower endpoint of a categorical interval."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "CTUP"
+write = ["ERROR", "PRED"]
+description = "Upper endpoint of a categorical interval."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "PR_Y"
+read = ["PRED", "PK", "ERROR", "INFN"]
+description = "Estimated probability that the observation lies in the YLO/YUP interval."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "PR_CT"
+read = ["PRED", "PK", "ERROR", "INFN"]
+description = "Estimated probability of the observed category."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "F_FLAG"
+write = ["ERROR", "PRED"]
+description = "0 when Y is a prediction, 1 a likelihood, 2 a -2 log likelihood."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "MDVRES"
+write = ["ERROR", "PRED"]
+description = "Set to 1 to leave this observation out of residuals and weighted residuals."
+notes = ["Help's module table also lists MDVRES for $PK."]
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 82" }
+
+[[reserved]]
+name = "ETASXI(i)"
+pattern = "^ETASXI\\(([0-9]+)\\)$"
+write = ["PK", "ERROR", "PRED"]
+description = "2 includes, 1 excludes ETA(i) from average eta shrinkage."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 82" }
+
+[[reserved]]
+name = "NPDE_MODE"
+read = ["PK", "ERROR", "PRED"]
+description = "1 while NONMEM computes NPDE/NPD, else 0."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 82" }
+
+[[reserved]]
+name = "DV_LOQ"
+write = ["ERROR", "PRED"]
+description = "Value used for a censored observation while NPDE is evaluated."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 82" }
+
+[[reserved]]
+name = "CORRL2"
+pattern = "^CORRL2(\\(([^)]+)\\))?$"
+read = ["PK", "INFN"]
+write = ["ERROR", "PRED"]
+description = "Correlation of residuals within L2 records."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 82" }
+
+[[reserved]]
+name = "OMEGA(n,m)"
+pattern = "^OMEGA\\(([^)]+)\\)$"
+read = ["PRED", "PK", "ERROR", "INFN"]
+description = "Current OMEGA element (initial/final in INFN init/final calls)."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "SIGMA(n,m)"
+pattern = "^SIGMA\\(([^)]+)\\)$"
+read = ["PRED", "PK", "ERROR", "INFN"]
+description = "Current SIGMA element."
+notes = ["Help's module table lists OMEGA but not SIGMA for these blocks."]
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "OBJECT"
+read = ["PRED", "INFN"]
+description = "Final objective function value; use only at ICALL=3."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "IERE"
+read = ["PRED", "INFN"]
+description = "Estimation step return code; use at ICALL=3."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "IERC"
+read = ["PRED", "INFN"]
+description = "Covariance step return code; use at ICALL=3."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "PRED_"
+pattern = "^(N|C|E)?(PRED|RES|WRES)I?_$|^NPDE_$|^ECWRES_$"
+read = ["PRED", "INFN"]
+description = "Diagnostic values (PRED_, RES_, WRES_, CWRES_, NPDE_ and kin) readable at ICALL=3."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 82" }
+
+[[reserved]]
+name = "NIREC"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "MIX", "INFN"]
+description = "Index of the current individual record."
+cite = { source = "iv", at = "§IV.E.4 NONMEM Counter Variables, p. 79" }
+
+[[reserved]]
+name = "NDREC"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "MIX", "INFN"]
+description = "Index of the current data record within the individual record."
+cite = { source = "iv", at = "§IV.E.4 NONMEM Counter Variables, p. 79" }
+
+[[reserved]]
+name = "IPROB"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "MIX", "INFN"]
+description = "Current problem number."
+cite = { source = "iv", at = "§IV.E.4 NONMEM Counter Variables, p. 79" }
+
+[[reserved]]
+name = "NPROB"
+read = ["PK", "ERROR", "PRED", "DES", "AES", "MIX", "INFN"]
+description = "Number of problems."
+cite = { source = "iv", at = "§IV.E.4 NONMEM Counter Variables, p. 79" }
+
+[[reserved]]
+name = "MSEC"
+read = ["PK", "ERROR", "PRED", "DES"]
+description = "1 when second eta derivatives are needed on this call."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "IFIRSTEM"
+read = ["PK", "ERROR", "PRED", "DES"]
+description = "1 when first eta derivatives are needed; copy FIRSTEM may be set to force them."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 80" }
+
+[[reserved]]
+name = "PRED_IGNORE_DATA"
+read = ["PRED", "PK", "INFN"]
+write = ["PRED", "PK", "INFN"]
+description = "Set non-zero for a record to drop it at the start of the run."
+cite = { source = "iv", at = "§IV.E.6 PRED_IGNORE_DATA, p. 83" }
+
+[[reserved]]
+name = "PRED_IGNORE_DATA_TEST"
+read = ["PRED", "PK", "INFN"]
+description = "1 during the record-filtering calls for PRED_IGNORE_DATA."
+cite = { source = "iv", at = "§IV.E.6 PRED_IGNORE_DATA, p. 83" }
+
+[[reserved]]
+name = "SKIP_"
+write = ["PRED", "INFN"]
+description = "Ends a problem or superproblem early from a finalization block."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }
+
+[[reserved]]
+name = "TEMPLT(n)"
+pattern = "^TEMPLT\\(([^)]+)\\)$"
+read = ["ERROR", "MIX", "PRED"]
+description = "Template data record (ICALL=6, or first record in $MIX)."
+cite = { source = "iv", at = "§IV.E.5 Other Reserved Variables, p. 81" }

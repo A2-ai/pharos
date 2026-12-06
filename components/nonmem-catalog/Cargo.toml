@@ -1,0 +1,10 @@
+[package]
+name = "nonmem-catalog"
+version = "0.1.0"
+edition = "2024"
+description = "What NONMEM's control records, options, functions and PREDPP routines are, as typed data"
+
+[dependencies]
+regex = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
