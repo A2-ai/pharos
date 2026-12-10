@@ -557,18 +557,6 @@ impl FitExecutor for ScmSlurmExecutor {
     fn settings(&self) -> Result<NonmemConfig> {
         Ok(self.nonmem_config.clone())
     }
-
-    fn describe(&self) -> String {
-        let base = match &self.partition {
-            Some(p) => format!("slurm (partition {p}"),
-            None => "slurm (default partition".to_string(),
-        };
-        if self.max_concurrent > 0 {
-            format!("{base}, max {} concurrent)", self.max_concurrent)
-        } else {
-            format!("{base})")
-        }
-    }
 }
 
 #[cfg(test)]

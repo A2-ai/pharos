@@ -21,8 +21,6 @@ use crate::{Analysis, Encoding, TextEdit};
 /// What a highlighted range does with the name under the cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HighlightKind {
-    /// Neither a read nor a write.
-    Text,
     /// A use.
     Read,
     /// A definition: an assignment, a declaration, a column or a compartment.

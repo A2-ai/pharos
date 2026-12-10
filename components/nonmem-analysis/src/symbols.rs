@@ -222,13 +222,6 @@ impl Symbols {
         let i = self.index.get(&(problem, name.to_ascii_uppercase()))?;
         Some(&self.symbols[*i])
     }
-
-    /// The symbol with a definition or use at `offset`.
-    pub fn at(&self, offset: usize) -> Option<&Symbol> {
-        self.symbols
-            .iter()
-            .find(|s| s.spans().any(|r| r.start <= offset && offset <= r.end))
-    }
 }
 
 /// Whether a variable can be renamed by editing every span of its symbol: it is

@@ -236,21 +236,26 @@ mod tests {
             let run_directory = mod_path.parent().unwrap();
             let run_name = run_directory.file_name().unwrap().to_string_lossy();
 
-            let test_scenarios = vec![
-                ("baseline_no_comments", (None, false)),
-                ("type1_comments", (Some(CommentType::Type1), false)),
-                ("hide_off_diagonals", (None, true)),
+            let test_scenarios = [
+                ("baseline_no_comments", "hide_off_diagonals", None),
                 (
+                    "type1_comments",
                     "type1_comments_hide_off_diags",
-                    (Some(CommentType::Type1), true),
+                    Some(CommentType::Type1),
                 ),
             ];
 
-            for (scenario_name, (comment_type, hide_off_diagonals)) in test_scenarios {
-                let summary = get_summary(run_directory, comment_type, hide_off_diagonals).unwrap();
+            for (shown_name, hidden_name, comment_type) in test_scenarios {
+                let shown = get_summary(run_directory, comment_type, false).unwrap();
+                let hidden = get_summary(run_directory, comment_type, true).unwrap();
+                assert_debug_snapshot!(format!("{run_name}_{shown_name}"), shown);
 
-                let snapshot_name = format!("{run_name}_{scenario_name}");
-                assert_debug_snapshot!(snapshot_name, summary);
+                if run_name == "run002" {
+                    // run002 has no off-diagonal elements to hide.
+                    assert_eq!(format!("{hidden:?}"), format!("{shown:?}"));
+                } else {
+                    assert_debug_snapshot!(format!("{run_name}_{hidden_name}"), hidden);
+                }
             }
         });
     }

@@ -47,7 +47,6 @@ pub trait FitExecutor {
     fn still_running(&self, _model: &Path) -> Result<Option<String>> {
         Ok(None)
     }
-    fn describe(&self) -> String;
     /// The project settings the fits run under (where output lands, which
     /// comment dialect names parameters)
     fn settings(&self) -> Result<NonmemConfig> {
@@ -2481,9 +2480,6 @@ mod tests {
                 fs::remove_file(&state)?;
                 fs::create_dir_all(state.join("in the way"))?;
                 bail!("sbatch: error: submission failed")
-            }
-            fn describe(&self) -> String {
-                "fails".to_string()
             }
             fn settings(&self) -> Result<NonmemConfig> {
                 self.inner.settings()

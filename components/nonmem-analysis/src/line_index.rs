@@ -4,8 +4,6 @@
 //! The original text has the same lines with the same contents, whatever its line
 //! breaks were, so a line and a column computed here hold for the original text too.
 
-use std::ops::Range;
-
 /// How columns are counted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Encoding {
@@ -45,10 +43,6 @@ impl LineIndex {
 
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
-    }
-
-    pub fn line_count(&self) -> usize {
-        self.starts.len()
     }
 
     /// The line and column of `offset`. An offset inside a character counts as its start,
@@ -100,14 +94,6 @@ impl LineIndex {
             }
         };
         start + within
-    }
-
-    /// The range of positions of `range`.
-    pub fn range(&self, range: Range<usize>, encoding: Encoding) -> (LineCol, LineCol) {
-        (
-            self.line_col(range.start, encoding),
-            self.line_col(range.end, encoding),
-        )
     }
 
     /// The offset where line `line` ends, before its line break.

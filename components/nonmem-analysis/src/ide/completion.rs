@@ -29,7 +29,6 @@ pub enum CompletionKind {
     Column,
     Compartment,
     Routine,
-    Keyword,
 }
 
 /// One completion item.

@@ -70,7 +70,7 @@ pub(super) fn completion(
 
 fn completion_kind(kind: CompletionKind) -> lsp::CompletionItemKind {
     match kind {
-        CompletionKind::Record | CompletionKind::Keyword => lsp::CompletionItemKind::KEYWORD,
+        CompletionKind::Record => lsp::CompletionItemKind::KEYWORD,
         CompletionKind::Option => lsp::CompletionItemKind::PROPERTY,
         CompletionKind::Value => lsp::CompletionItemKind::VALUE,
         CompletionKind::Function => lsp::CompletionItemKind::FUNCTION,
@@ -170,7 +170,6 @@ pub(super) fn document_highlight(
         .map(|h| lsp::DocumentHighlight {
             range: convert::range(a.line_index(), cx.state.encoding, h.range),
             kind: Some(match h.kind {
-                HighlightKind::Text => lsp::DocumentHighlightKind::TEXT,
                 HighlightKind::Read => lsp::DocumentHighlightKind::READ,
                 HighlightKind::Write => lsp::DocumentHighlightKind::WRITE,
             }),

@@ -900,9 +900,13 @@ mod tests {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test_data/ext/itsimp.ext");
         let reader = ExtReader::default().keep_all_tables();
         let result = reader.parse_file(path).unwrap();
-        assert_eq!(result.len(), 2);
-        assert_debug_snapshot!(result[0]);
-        assert_debug_snapshot!(result[1]);
+        // The tables' contents are pinned by `can_pick_table_by_method` (ITS)
+        // and `can_parse_ext_files` (IMP, the last table).
+        let methods: Vec<_> = result.iter().map(|t| t.method).collect();
+        assert_eq!(
+            methods,
+            [Some(EstimationMethod::Its), Some(EstimationMethod::Imp)]
+        );
     }
 
     #[test]
@@ -924,28 +928,6 @@ mod tests {
         )
         .unwrap();
         assert_debug_snapshot!(result);
-    }
-
-    #[test]
-    fn can_extract_parameter_estimates_hiding_off_diags() {
-        let reader = ExtReader::default()
-            .parameters_only()
-            .with_sd_corr()
-            .final_estimates_and_stderr_and_fixed();
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test_data/ext/bql.ext");
-        let result = get_parameter_estimates(
-            &path,
-            &reader,
-            None,
-            true,
-            None,
-            DeclaredRandomEffects {
-                omega: true,
-                sigma: true,
-            },
-        )
-        .unwrap();
-        assert_snapshot!(format!("{:#?}", result));
     }
 
     #[test]

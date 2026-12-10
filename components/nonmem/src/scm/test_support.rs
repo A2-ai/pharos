@@ -594,10 +594,6 @@ impl FitExecutor for MockExecutor {
         Ok(pending.then(|| "mock".to_string()))
     }
 
-    fn describe(&self) -> String {
-        "mock".to_string()
-    }
-
     /// The fixtures' project dialect, as a real project's fits run under: a
     /// run's summary then names its thetas by comment, as a real one does.
     fn settings(&self) -> Result<NonmemConfig> {
@@ -674,10 +670,6 @@ impl FitExecutor for StopWhen<'_> {
 
     fn still_running(&self, model: &Path) -> Result<Option<String>> {
         self.inner.still_running(model)
-    }
-
-    fn describe(&self) -> String {
-        "stops".to_string()
     }
 
     fn settings(&self) -> Result<NonmemConfig> {

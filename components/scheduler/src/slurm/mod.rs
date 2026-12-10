@@ -87,11 +87,6 @@ pub(crate) fn alive_jobs() -> Option<HashSet<usize>> {
     Some(squeue("%i")?.lines().filter_map(squeue_job_id).collect())
 }
 
-/// Whether job `job_id` is still queued or running (false when squeue cannot say).
-pub fn job_is_queued(job_id: usize) -> bool {
-    job_in_queue(job_id) == Some(true)
-}
-
 /// Whether job `job_id` is still queued or running, or `None` when squeue
 /// cannot say — which is not the same as the job being gone.
 pub(crate) fn job_in_queue(job_id: usize) -> Option<bool> {

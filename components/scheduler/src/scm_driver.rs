@@ -493,49 +493,6 @@ impl DriverRecord {
             ),
         }
     }
-
-    /// What `scm status` says about this driver: whether it is still there
-    /// and, when it is gone while the process says it is running, where to
-    /// look.
-    pub fn status_lines(&self, scm_status: &str) -> Vec<String> {
-        let mut lines = Vec::new();
-        let log = self
-            .log
-            .as_ref()
-            .map(|l| format!("; see {}", shown(l)))
-            .unwrap_or_default();
-        let liveness = self.liveness();
-        match &liveness {
-            Liveness::Alive => lines.push(format!("driver       : running ({})", self.describe())),
-            Liveness::Gone if scm_status == "running" || scm_status == "planned" => {
-                lines.push(format!(
-                    "driver       : NOT RUNNING ({}, {}) — the SCM process stopped before finishing{log}",
-                    self.describe(),
-                    self.mode
-                ));
-                lines.push(
-                    "               submit its config again to resume; fits still in the queue are waited for, not rerun"
-                        .to_string(),
-                );
-            }
-            Liveness::Gone => {
-                lines.push(format!("driver       : exited ({}){log}", self.describe()))
-            }
-            Liveness::Unknown(why) => lines.push(format!(
-                "driver       : {} — cannot check it from here ({why})",
-                self.describe()
-            )),
-        }
-        if let Some(allocation) = self.allocation
-            && liveness != Liveness::Alive
-            && slurm::job_is_queued(allocation)
-        {
-            lines.push(format!(
-                "allocation   : slurm allocation {allocation} is still held; release it with `scancel {allocation}`"
-            ));
-        }
-        lines
-    }
 }
 
 /// When the process `pid` started, in a form that is the same every time

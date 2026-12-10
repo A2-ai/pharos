@@ -540,20 +540,6 @@ impl FitExecutor for ScmNodeExecutor {
     fn settings(&self) -> Result<NonmemConfig> {
         Ok(self.nonmem_config.clone())
     }
-
-    fn describe(&self) -> String {
-        let place = match &self.launcher {
-            NodeLauncher::Local => "this node".to_string(),
-            NodeLauncher::Allocation { job_id } => format!("slurm allocation {job_id}"),
-        };
-        let n =
-            |count: usize, one: &str| format!("{count} {one}{}", if count == 1 { "" } else { "s" });
-        format!(
-            "shared node ({place}, {}, {} at once)",
-            n(self.node_cpus, "CPU"),
-            n(self.window(), "fit")
-        )
-    }
 }
 
 /// The CPUs this process may use: slurm's count inside a job, else what the

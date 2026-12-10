@@ -286,43 +286,11 @@ mod tests {
         use std::path::PathBuf;
         let test_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test_data/shk");
         glob!(test_dir, "*.shk", |path| {
-            let reader = ShkReader;
-            let result = reader.parse_file(path).unwrap();
-            if path.file_name().unwrap().to_string_lossy().contains("3068") {
-                assert_eq!(result[0].len(), 2);
-                let mut snap = result[0][0].to_csv();
-                snap.push('\n');
-                snap.push('\n');
-                snap.push_str(&result[0][1].to_csv());
-                assert_snapshot!(snap);
-            } else {
-                assert_snapshot!(result[0][0].to_csv());
-            }
-        });
-    }
-
-    #[test]
-    fn can_parse_shk_files_with_multi_methods() {
-        use std::path::PathBuf;
-        let test_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test_data/shk");
-        glob!(test_dir, "*.shk", |path| {
-            let reader = ShkReader;
-            let result = reader.parse_file(path).unwrap();
-            if path
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .contains("itsimp")
-            {
-                assert_eq!(result.len(), 2);
-                let mut snap = result[0][0].to_csv();
-                snap.push('\n');
-                snap.push('\n');
-                snap.push_str(&result[1][0].to_csv());
-                assert_snapshot!(snap);
-            } else {
-                assert_snapshot!(result[0][0].to_csv());
-            }
+            let result = ShkReader.parse_file(path).unwrap();
+            // Every table of every estimation method: 3068 has two tables for
+            // its one method, itsimp one table for each of its two methods.
+            let tables: Vec<String> = result.iter().flatten().map(ShkTable::to_csv).collect();
+            assert_snapshot!(tables.join("\n\n"));
         });
     }
 
