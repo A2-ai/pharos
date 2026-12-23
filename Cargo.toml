@@ -30,7 +30,7 @@ console = { workspace = true }
 
 [workspace.dependencies]
 serde = { version = "1.0.0", features = ["derive"] }
-toml = "0.9"
+toml = "1"
 anyhow = "1"
 fs-err = "3"
 blake3 = "1.8.2"
